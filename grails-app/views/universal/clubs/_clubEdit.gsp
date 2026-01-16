@@ -18,7 +18,8 @@ Loaded via: /renderView?viewType=clubEdit&clubId=123
         
         <!-- Back Button -->
         <div class="bg-white rounded-xl shadow-lg p-4">
-            <button hx-get="/renderView?viewType=clubs"
+            <button hx-get="/universal/showView"
+                    hx-vals='{"template": "clubs/clubs", "data[clubs]": "list:Club", "data[clubCount]": "count:Club"}'
                     hx-target="#clubs-page-content"
                     hx-swap="innerHTML"
                     class="flex items-center space-x-2 text-purple-600 hover:text-purple-800 font-medium">
@@ -70,9 +71,10 @@ Loaded via: /renderView?viewType=clubEdit&clubId=123
         
         <!-- Form Actions -->
         <div class="flex justify-end space-x-3 mt-6 pt-4 border-t border-gray-200">
-            <button type="button" 
-                    hx-get="/renderView?viewType=clubs" 
-                    hx-target="#clubs-page-content" 
+            <button type="button"
+                    hx-get="/universal/showView"
+                    hx-vals='{"template": "clubs/clubs", "data[clubs]": "list:Club", "data[clubCount]": "count:Club"}'
+                    hx-target="#clubs-page-content"
                     hx-swap="innerHTML"
                     class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500">
                 Cancel

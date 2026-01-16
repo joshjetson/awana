@@ -26,8 +26,9 @@
 </content>
 
 <!-- Load clubs content dynamically -->
-<div id="clubs-page-content" 
-     hx-get="/renderView?viewType=clubs" 
+<div id="clubs-page-content"
+     hx-get="/universal/showView"
+     hx-vals='{"template": "clubs/clubs", "data[clubs]": "list:Club", "data[clubCount]": "count:Club"}'
      hx-trigger="load"
      hx-swap="innerHTML">
     <!-- Loading indicator -->

@@ -18,7 +18,8 @@ Loaded via: /renderView?viewType=clubBooks&clubId=123
         
         <!-- Back Button -->
         <div class="bg-white rounded-xl shadow-lg p-4">
-            <button hx-get="/renderView?viewType=clubs"
+            <button hx-get="/universal/showView"
+                    hx-vals='{"template": "clubs/clubs", "data[clubs]": "list:Club", "data[clubCount]": "count:Club"}'
                     hx-target="#clubs-page-content"
                     hx-swap="innerHTML"
                     class="flex items-center space-x-2 text-purple-600 hover:text-purple-800 font-medium">

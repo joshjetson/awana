@@ -6,7 +6,8 @@ Usage: Loaded via HTMX when user clicks "Add Club" button
 <div class="bg-blue-50 border border-blue-200 rounded-lg p-6 mt-4">
     <h3 class="text-lg font-semibold text-blue-900 mb-4">Create New Club</h3>
     
-    <form hx-post="/api/universal/Club?domainName=Club&viewType=clubs" 
+    <form hx-post="/api/universal/Club"
+          hx-vals='{"domainName": "Club", "template": "clubs/clubs", "data[clubs]": "list:Club", "data[clubCount]": "count:Club"}'
           hx-target="#clubs-page-content"
           hx-swap="innerHTML"
           class="space-y-4">

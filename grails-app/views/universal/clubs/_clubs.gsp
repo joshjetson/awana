@@ -1,6 +1,6 @@
-<%-- 
-Main Clubs Management Content Template 
-Loaded via: /renderView?viewType=clubs
+<%--
+Main Clubs Management Content Template
+Loaded via: /universal/showView with template=clubs/clubs, data[clubs]=list:Club, data[clubCount]=count:Club
 --%>
 
 <div class="min-h-screen bg-gray-50 pb-20">

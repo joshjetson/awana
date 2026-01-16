@@ -839,10 +839,6 @@ input,
   pointer-events: none;
 }
 
-.visible {
-  visibility: visible;
-}
-
 .fixed {
   position: fixed;
 }
@@ -1034,6 +1030,10 @@ input,
   margin-right: 0.75rem;
 }
 
+.mt-0\.5 {
+  margin-top: 0.125rem;
+}
+
 .mt-1 {
   margin-top: 0.25rem;
 }
@@ -1092,6 +1092,10 @@ input,
 
 .hidden {
   display: none;
+}
+
+.h-1\.5 {
+  height: 0.375rem;
 }
 
 .h-10 {
@@ -1214,6 +1218,10 @@ input,
   min-height: 100vh;
 }
 
+.w-1\.5 {
+  width: 0.375rem;
+}
+
 .w-10 {
   width: 2.5rem;
 }
@@ -1278,10 +1286,6 @@ input,
   min-width: 140px;
 }
 
-.min-w-\[80px\] {
-  min-width: 80px;
-}
-
 .min-w-full {
   min-width: 100%;
 }
@@ -1296,6 +1300,10 @@ input,
 
 .max-w-7xl {
   max-width: 80rem;
+}
+
+.max-w-\[90px\] {
+  max-width: 90px;
 }
 
 .max-w-md {
@@ -3117,8 +3125,36 @@ input,
 }
 
 @media (min-width: 640px) {
+  .sm\:mt-1 {
+    margin-top: 0.25rem;
+  }
+
+  .sm\:h-10 {
+    height: 2.5rem;
+  }
+
+  .sm\:h-2 {
+    height: 0.5rem;
+  }
+
+  .sm\:h-20 {
+    height: 5rem;
+  }
+
   .sm\:min-h-\[100px\] {
     min-height: 100px;
+  }
+
+  .sm\:w-10 {
+    width: 2.5rem;
+  }
+
+  .sm\:w-2 {
+    width: 0.5rem;
+  }
+
+  .sm\:max-w-none {
+    max-width: none;
   }
 
   .sm\:grid-cols-2 {
@@ -3133,9 +3169,24 @@ input,
     gap: 1rem;
   }
 
+  .sm\:px-4 {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
   .sm\:px-6 {
     padding-left: 1.5rem;
     padding-right: 1.5rem;
+  }
+
+  .sm\:py-3 {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .sm\:text-sm {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
   }
 }
 

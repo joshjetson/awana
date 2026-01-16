@@ -1,6 +1,8 @@
 package awana
 
 import grails.converters.JSON
+import grails.core.GrailsApplication
+import grails.plugin.springsecurity.SpringSecurityService
 import grails.plugin.springsecurity.annotation.Secured
 import grails.util.GrailsNameUtils
 import groovy.time.TimeCategory
@@ -13,6 +15,8 @@ import java.time.temporal.ChronoUnit
 class UniversalController {
 
     UniversalDataService universalDataService
+    GrailsApplication grailsApplication
+    SpringSecurityService springSecurityService
 
     // SSE Client Management (Phase 3)
     private static final List<PrintWriter> sseClients = Collections.synchronizedList([])
@@ -290,13 +294,8 @@ class UniversalController {
                 ]
             ]
         },
-        'clubs': { params ->
-            def clubs = universalDataService.list(Club)
-            return [
-                template: 'clubs/clubs',
-                model: [clubs: clubs, clubCount: clubs.size()]
-            ]
-        },
+        // 'clubs' - REMOVED: Migrated to declarative pattern (Phase 1)
+        // Use: /universal/showView?template=clubs/clubs&data[clubs]=list:Club&data[clubCount]=count:Club
         'attendance': { params ->
             def calendar = Calendar.list([sort: 'id', order: 'desc'])?.find() // Get the most recent calendar
             def clubs = universalDataService.list(Club)
@@ -1248,8 +1247,10 @@ class UniversalController {
      * Club management page - renders clubs.gsp which loads content dynamically
      */
     def clubs() {
+        println "=== [PAGE] clubs() action called - renders clubs.gsp skeleton ==="
+        println "    (GSP will then call /universal/showView via HTMX)"
         // This just renders the clubs.gsp page skeleton
-        // The actual content is loaded via /renderView?viewType=clubs
+        // The actual content is loaded via /universal/showView with declarative data instructions
         [:]
     }
 
@@ -1437,12 +1438,17 @@ class UniversalController {
 
             if (instance) {
                 if (isHtmxRequest()) {
+                    // NEW PATTERN: declarative template + data instructions
+                    if (params.template) {
+                        Map model = buildModelFromRequest()
+                        response.setHeader('HX-Trigger', 'showSuccessToast')
+                        render template: params.template, model: model
+                        return
+                    }
+                    // OLD PATTERN: viewType + viewRenderMap (deprecated)
                     if (viewType && viewRenderMap.containsKey(viewType)) {
                         def viewClosure = viewRenderMap[viewType]
-
-
                         def view = viewClosure(params)
-                        // Add success message to response headers for HTMX
                         response.setHeader('HX-Trigger', 'showSuccessToast')
                         response.setHeader('HX-Trigger-Data', '{"message": "' + domainName + ' created successfully"}')
                         render template: view.template, model: view.model
@@ -1614,11 +1620,13 @@ class UniversalController {
     /**
      * POST /universal/renderView
      * Dynamic view rendering based on frontend instructions
+     * @deprecated Use showView() with declarative data instructions instead
      */
     def renderView() {
+        println "=== [OLD PATTERN] renderView() called with viewType: ${params.viewType} ==="
         String viewType = params.viewType
         String context = params.context
-        
+
         if (!viewType) {
             render status: 400, text: "viewType parameter is required"
             return
@@ -1628,12 +1636,12 @@ class UniversalController {
             def viewClosure = viewRenderMap[viewType]
             if (viewClosure) {
                 def result = viewClosure(params)
-                
+
                 // If closure returns null, it handled its own rendering
                 if (result == null) {
                     return
                 }
-                
+
                 if (isJsonRequest()) {
                     render result.model as JSON
                 } else {
@@ -1647,6 +1655,139 @@ class UniversalController {
             log.error("Error rendering view ${viewType}: ${e.message}", e)
             render status: 500, text: "Error rendering view"
         }
+    }
+
+    // ==========================================================
+    // DECLARATIVE VIEW RENDERING (New Pattern from obtPortal)
+    // ==========================================================
+
+    /**
+     * GET/POST /universal/showView
+     * Single render entrypoint using declarative data instructions
+     *
+     * Frontend declares what data it needs via URL params:
+     *   data[key]=instruction
+     *
+     * Examples:
+     *   data[user]=currentUser
+     *   data[clubs]=list:Club
+     *   data[club]=get:Club:clubId
+     *   data[count]=count:Student
+     *   data[result]=service:methodName
+     */
+    def showView() {
+        println "=== [NEW PATTERN] showView() called ==="
+        println "    template: ${params.template}"
+        println "    view: ${params.view}"
+        println "    data params: ${params.findAll { k, _ -> k.startsWith('data[') }}"
+
+        boolean isHtmx = isHtmxRequest()
+        Map model = buildModelFromRequest()
+
+        println "    isHtmx: ${isHtmx}"
+        println "    model keys: ${model.keySet()}"
+
+        // HTMX: fragments only (template param)
+        if (isHtmx || params.template) {
+            if (!params.template) {
+                render status: 400, text: 'HTMX request requires template'
+                return
+            }
+            println "    -> Rendering template: ${params.template}"
+            render template: params.template, model: model
+            return
+        }
+
+        // Non-HTMX: full page only (view param)
+        if (!params.view) {
+            render status: 400, text: 'Non-HTMX request requires view'
+            return
+        }
+
+        println "    -> Rendering view: ${params.view}"
+        render view: params.view, model: model
+    }
+
+    // ==========================================================
+    // MODEL CONSTRUCTION (DECLARATIVE)
+    // ==========================================================
+
+    private Map buildModelFromRequest() {
+        Map model = [:]
+
+        /**
+         * data[key]=instruction
+         *
+         * Examples:
+         *   data[user]=currentUser
+         *   data[clubs]=list:Club
+         *   data[club]=get:Club:clubId
+         *   data[count]=count:Student
+         *   data[result]=service:methodName
+         */
+        params.findAll { k, _ -> k.startsWith('data[') }.each { key, instruction ->
+            model[extractModelKey(key)] = resolveInstruction(instruction)
+        }
+
+        return model
+    }
+
+    // ==========================================================
+    // INSTRUCTION RESOLUTION
+    // ==========================================================
+
+    private Map<String, Closure> getInstructionHandlers() {
+        [
+            'list'       : { parts -> universalDataService.list(resolveDomain(parts[1])) },
+            'get'        : { parts -> universalDataService.getById(resolveDomain(parts[1]), params.long(parts[2] ?: 'id')) },
+            'count'      : { parts -> universalDataService.count(resolveDomain(parts[1])) },
+            // Reload user from DB to ensure lazy collections can be loaded
+            // springSecurityService.currentUser returns a potentially detached instance
+            'currentUser': { parts ->
+                def u = springSecurityService.currentUser
+                u ? User.get(u.id) : null
+            },
+            'service'    : { parts -> invokeServiceMethod(parts) }
+        ]
+    }
+
+    private Object resolveInstruction(String instruction) {
+        def parts = instruction.split(':')
+        def handler = instructionHandlers[parts[0]]
+
+        if (!handler) {
+            throw new IllegalArgumentException("Unknown data instruction: ${instruction}")
+        }
+
+        handler(parts)
+    }
+
+    // ==========================================================
+    // SAFE SERVICE METHOD INVOCATION
+    // ==========================================================
+
+    private Object invokeServiceMethod(String[] parts) {
+        String methodName = parts[1]
+
+        if (!universalDataService.metaClass.respondsTo(universalDataService, methodName, Map)) {
+            throw new IllegalArgumentException("Service method not allowed: ${methodName}")
+        }
+
+        return universalDataService."${methodName}"(params)
+    }
+
+    // ==========================================================
+    // DECLARATIVE HELPERS
+    // ==========================================================
+
+    private String extractModelKey(String rawKey) {
+        rawKey.replace('data[', '').replace(']', '')
+    }
+
+    private Class resolveDomain(String name) {
+        grailsApplication
+            .getDomainClass("awana.${name}")
+            ?.clazz
     }
 
     /**

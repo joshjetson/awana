@@ -56,6 +56,8 @@ sourceSets {
 
 dependencies {
     profile "org.grails.profiles:web"
+    // FOR DATEUTIL STUFF
+    implementation 'org.codehaus.groovy:groovy-dateutil:3.0.5'
     implementation "org.grails:grails-core"
     implementation "org.grails:grails-logging"
     implementation "org.grails:grails-plugin-databinding"
