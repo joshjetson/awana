@@ -90,7 +90,8 @@
 
         <!-- Manual Search Fallback (loaded via HTMX) -->
         <div id="checkin-page-content"
-             hx-get="/renderView?viewType=checkin"
+             hx-get="/universal/showView"
+             hx-vals='{"template": "checkin/checkin", "data[households]": "list:Household"}'
              hx-trigger="load"
              hx-swap="innerHTML">
             <!-- Manual search content loads here via HTMX -->

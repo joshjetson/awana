@@ -1,6 +1,6 @@
-<%-- 
+<%--
 Check-In Dynamic Content Template
-Loaded via: /renderView?viewType=checkin
+Loaded via: /universal/showView with template=checkin/checkin, data[households]=list:Household
 --%>
 
 <!-- Manual Search Fallback -->

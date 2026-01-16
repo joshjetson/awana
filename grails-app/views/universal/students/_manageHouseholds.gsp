@@ -1,6 +1,7 @@
 <!-- Back Button -->
 <div class="bg-white rounded-xl shadow-lg p-4 mb-6">
-    <button hx-get="/renderView?viewType=students"
+    <button hx-get="/universal/showView"
+            hx-vals='{"template": "students/students", "data[clubs]": "list:Club", "data[studentCount]": "count:Student"}'
             hx-target="#main-content-area"
             hx-swap="innerHTML"
             class="flex items-center space-x-2 text-blue-600 hover:text-blue-800 font-medium">

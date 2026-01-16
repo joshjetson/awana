@@ -62,69 +62,72 @@ hx-vals='{"template": "clubs/clubs", "data[clubs]": "list:Club", "data[clubCount
 ---
 
 ### Phase 2: `students`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-15)
 **Complexity:** Simple
-**Current Logic:**
-```groovy
-'students': { params ->
-    def clubs = universalDataService.list(Club)
-    def studentCount = universalDataService.count(Student)
-    return [
-        template: 'students/students',
-        model: [clubs: clubs, studentCount: studentCount]
-    ]
-}
+
+**Files Updated:**
+- `students.gsp` - Changed hx-get to use `/universal/showView` with hx-vals
+- `_students.gsp` - Updated comment and back button
+- `_clubOverview.gsp` - Updated back button
+- `_studentSearch.gsp` - Updated back button
+- `_manageHouseholds.gsp` - Updated back button
+- `_createHousehold.gsp` - Updated back button and cancel button
+- `UniversalController.groovy` - Removed 'students' closure
+
+**Pattern:**
+```html
+hx-get="/universal/showView"
+hx-vals='{"template": "students/students", "data[clubs]": "list:Club", "data[studentCount]": "count:Student"}'
 ```
-**Target:** `showView?template=/students/students&data[clubs]=list:Club&data[studentCount]=count:Student`
 
 ---
 
 ### Phase 3: `checkin`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-15)
 **Complexity:** Simple
-**Current Logic:**
-```groovy
-'checkin': { params ->
-    def households = universalDataService.list(Household)
-    return [
-        template: 'checkin/checkin',
-        model: [households: households]
-    ]
-}
+
+**Files Updated:**
+- `checkin.gsp` - Changed hx-get to use `/universal/showView` with hx-vals
+- `_checkin.gsp` - Updated comment
+- `UniversalController.groovy` - Updated comment, removed 'checkin' closure
+
+**Pattern:**
+```html
+hx-get="/universal/showView"
+hx-vals='{"template": "checkin/checkin", "data[households]": "list:Household"}'
 ```
-**Target:** `showView?template=/checkin/checkin&data[households]=list:Household`
 
 ---
 
 ### Phase 4: `clubCreateForm`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-15)
 **Complexity:** Simple
-**Current Logic:**
-```groovy
-'clubCreateForm': { params ->
-    return [
-        template: 'clubs/clubCreateForm',
-        model: [:]
-    ]
-}
+
+**Files Updated:**
+- `_clubs.gsp` - Updated 2 buttons (Add Club, Create First Club)
+- `UniversalController.groovy` - Removed 'clubCreateForm' closure
+
+**Pattern:**
+```html
+hx-get="/universal/showView"
+hx-vals='{"template": "clubs/clubCreateForm"}'
 ```
-**Target:** `showView?template=/clubs/clubCreateForm`
 
 ---
 
 ### Phase 5: `createHousehold`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-15)
 **Complexity:** Simple
-**Current Logic:**
-```groovy
-'createHousehold': { params ->
-    return [
-        template: 'students/createHousehold',
-        model: [:]
-    ]
-}
+
+**Files Updated:**
+- `students.gsp` - Updated Create Household button
+- `UniversalController.groovy` - Removed 'createHousehold' closure
+
+**Pattern:**
+```html
+hx-get="/universal/showView"
+hx-vals='{"template": "students/createHousehold"}'
 ```
-**Target:** `showView?template=/students/createHousehold`
 
 ---
 

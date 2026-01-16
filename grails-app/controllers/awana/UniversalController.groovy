@@ -651,12 +651,8 @@ class UniversalController {
             render([events: events] as JSON)
             return null // Don't render template
         },
-        'clubCreateForm': { params ->
-            return [
-                template: 'clubs/clubCreateForm',
-                model: [:]
-            ]
-        },
+        // 'clubCreateForm' - REMOVED: Migrated to declarative pattern (Phase 4)
+        // Use: /universal/showView?template=clubs/clubCreateForm
         'clubEdit': { params ->
             Long clubId = params.long('clubId')
             def club = universalDataService.getById(Club, clubId)
@@ -695,21 +691,10 @@ class UniversalController {
                 model: [club: club, allBooks: allBooks]
             ]
         },
-        'checkin': { params ->
-            def households = universalDataService.list(Household)
-            return [
-                template: 'checkin/checkin',
-                model: [households: households]
-            ]
-        },
-        'students': { params ->
-            def clubs = universalDataService.list(Club)
-            def studentCount = universalDataService.count(Student)
-            return [
-                template: 'students/students',
-                model: [clubs: clubs, studentCount: studentCount]
-            ]
-        },
+        // 'checkin' - REMOVED: Migrated to declarative pattern (Phase 3)
+        // Use: /universal/showView?template=checkin/checkin&data[households]=list:Household
+        // 'students' - REMOVED: Migrated to declarative pattern (Phase 2)
+        // Use: /universal/showView?template=students/students&data[clubs]=list:Club&data[studentCount]=count:Student
         'sections': { params ->
             Long chapterId = params.long('chapterId')
             Long sectionId = params.long('sectionId')
@@ -781,12 +766,8 @@ class UniversalController {
                 model: [sections: sections, chapter: chapter, student: student, completions: completions]
             ]
         },
-        'createHousehold': { params ->
-            return [
-                template: 'students/createHousehold',
-                model: [:]
-            ]
-        },
+        // 'createHousehold' - REMOVED: Migrated to declarative pattern (Phase 5)
+        // Use: /universal/showView?template=students/createHousehold
         'manageHouseholds': { params ->
             def households = universalDataService.list(Household).sort { it.name }
             return [
@@ -1228,7 +1209,7 @@ class UniversalController {
      */
     def checkin() {
         // This just renders the checkin.gsp page skeleton
-        // The actual content is loaded via /renderView?viewType=checkin
+        // The actual content is loaded via /universal/showView with declarative data instructions
         [:]
     }
 
@@ -1238,7 +1219,7 @@ class UniversalController {
      */
     def students() {
         // This just renders the students.gsp page skeleton
-        // The actual content is loaded via /renderView?viewType=students
+        // The actual content is loaded via /universal/showView with declarative data instructions
         [:]
     }
 

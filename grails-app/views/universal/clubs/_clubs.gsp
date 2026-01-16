@@ -20,8 +20,9 @@ Loaded via: /universal/showView with template=clubs/clubs, data[clubs]=list:Club
         <div class="bg-white rounded-xl shadow-lg p-6">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="text-xl font-bold text-gray-900">Create New Club</h2>
-                <button hx-get="/renderView?viewType=clubCreateForm" 
-                        hx-target="#create-club-form" 
+                <button hx-get="/universal/showView"
+                        hx-vals='{"template": "clubs/clubCreateForm"}'
+                        hx-target="#create-club-form"
                         hx-swap="innerHTML"
                         class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition-colors">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -140,8 +141,9 @@ This action cannot be undone. Are you absolutely sure you want to delete this cl
                         </div>
                         <h3 class="text-lg font-medium text-gray-900 mb-2">No clubs yet</h3>
                         <p class="text-gray-600 mb-4">Create your first Awana club to get started</p>
-                        <button hx-get="/renderView?viewType=clubCreateForm" 
-                                hx-target="#create-club-form" 
+                        <button hx-get="/universal/showView"
+                                hx-vals='{"template": "clubs/clubCreateForm"}'
+                                hx-target="#create-club-form"
                                 hx-swap="innerHTML"
                                 class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition-colors">
                             Create First Club

@@ -63,7 +63,8 @@
                 <!-- Action Icons -->
                 <div class="flex items-center space-x-4">
                     <!-- Create Household Icon -->
-                    <button hx-get="/renderView?viewType=createHousehold"
+                    <button hx-get="/universal/showView"
+                            hx-vals='{"template": "students/createHousehold"}'
                             hx-target="#main-content-area"
                             hx-swap="innerHTML"
                             class="w-16 h-16 bg-white bg-opacity-30 hover:bg-opacity-40 rounded-lg flex items-center justify-center transition-colors shadow-lg border border-white border-opacity-20"
@@ -94,7 +95,8 @@
         <div id="main-content-area" class="space-y-6">
 
             <!-- Default Students Content (loaded via HTMX) -->
-            <div hx-get="/renderView?viewType=students" 
+            <div hx-get="/universal/showView"
+                 hx-vals='{"template": "students/students", "data[clubs]": "list:Club", "data[studentCount]": "count:Student"}'
                  hx-trigger="load"
                  hx-swap="outerHTML">
                 <!-- Club overview and quick actions load here via HTMX -->
