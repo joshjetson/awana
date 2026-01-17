@@ -5,11 +5,8 @@ import grails.core.GrailsApplication
 import grails.plugin.springsecurity.SpringSecurityService
 import grails.plugin.springsecurity.annotation.Secured
 import grails.util.GrailsNameUtils
-import groovy.time.TimeCategory
 import org.springframework.http.MediaType
 import java.text.SimpleDateFormat
-import java.time.*
-import java.time.temporal.ChronoUnit
 
 @Secured(['ROLE_USER', 'ROLE_ADMIN'])
 class UniversalController {
@@ -21,59 +18,6 @@ class UniversalController {
 
     // SSE Client Management (Phase 3)
     private static final List<PrintWriter> sseClients = Collections.synchronizedList([])
-    
-    def parseDate(String value) {
-        if (!value) return null
-        try {
-            // Handle yyyy-MM-dd format (most common and safest)
-            if (value ==~ /^\d{4}-\d{2}-\d{2}$/) {
-                return new SimpleDateFormat('yyyy-MM-dd').parse(value)
-            }
-            // Handle ISO format from FullCalendar (extract date part safely)
-            if (value.contains('T') && value.split('T')[0] ==~ /^\d{4}-\d{2}-\d{2}$/) {
-                String datePart = value.split('T')[0]
-                return new SimpleDateFormat('yyyy-MM-dd').parse(datePart)
-            }
-            // Handle timestamp format (e.g., 1725426000000)
-            if (value ==~ /^\d{13}$/) {
-                return new Date(Long.parseLong(value))
-            }
-            // For everything else, use Groovy's built-in Date.parse() which handles most formats
-            return Date.parse(value)
-        } catch (Exception e) {
-            log.warn("Date parse failed for value: ${value}, error: ${e.message}")
-            return null // Return null to let caller handle the fallback
-        }
-    }
-    
-    /**
-     * Preprocess Calendar params to convert time strings to LocalTime objects
-     */
-    private Map preprocessCalendarTimeFields(Map params) {
-        Map processedParams = new HashMap(params)
-        
-        // Convert startTime from "HH:mm" string to LocalTime
-        if (params.startTime && params.startTime instanceof String) {
-            try {
-                processedParams.startTime = LocalTime.parse(params.startTime)
-            } catch (Exception e) {
-                log.warn("Invalid startTime format: ${params.startTime}")
-                processedParams.remove('startTime') // Remove invalid value
-            }
-        }
-        
-        // Convert endTime from "HH:mm" string to LocalTime  
-        if (params.endTime && params.endTime instanceof String) {
-            try {
-                processedParams.endTime = LocalTime.parse(params.endTime)
-            } catch (Exception e) {
-                log.warn("Invalid endTime format: ${params.endTime}")
-                processedParams.remove('endTime') // Remove invalid value
-            }
-        }
-        
-        return processedParams
-    }
 
     /**
      * GET /
@@ -96,7 +40,7 @@ class UniversalController {
                 households: households
             ]
         } catch (Exception e) {
-            log.error("Error loading dashboard data: ${e.message}", e)
+            println "ERROR: Error loading dashboard data: ${e.message}"
             // Return empty data on error to prevent page crash
             [
                 studentCount: 0,
@@ -160,7 +104,7 @@ class UniversalController {
             flash.message = "Awana Store coming soon!"
             redirect action: 'index'
         } catch (Exception e) {
-            log.error("Error loading store page: ${e.message}", e)
+            println "ERROR: Error loading store page: ${e.message}"
             flash.error = "Error loading store page"
             redirect action: 'index'
         }
@@ -176,7 +120,7 @@ class UniversalController {
             flash.message = "Reports and Analytics coming soon!"
             redirect action: 'index'
         } catch (Exception e) {
-            log.error("Error loading reports page: ${e.message}", e)
+            println "ERROR: Error loading reports page: ${e.message}"
             flash.error = "Error loading reports page"
             redirect action: 'index'
         }
@@ -202,23 +146,12 @@ class UniversalController {
      * Supports filtering by student or club
      */
     def calendarEvents() {
-        def startDate = parseDate(params.start)
-        def endDate = parseDate(params.end)
-
-        if (!startDate || !endDate) {
-            use(groovy.time.TimeCategory) {
-                startDate = startDate ?: (new Date() - 30.days)
-                endDate = endDate ?: (new Date() + 30.days)
-            }
-        }
-
         def events = calendarService.getCalendarEvents(
-            startDate,
-            endDate,
+            params.start,
+            params.end,
             params.long('studentId'),
             params.long('clubId')
         )
-
         render contentType: 'application/json', text: [events: events] as JSON
     }
 
@@ -227,68 +160,29 @@ class UniversalController {
      * Returns club attendance rates for sidebar display
      */
     def sidebarStats() {
-        def startDate = parseDate(params.start)
-        def endDate = parseDate(params.end)
-
-        if (!startDate || !endDate) {
-            render contentType: 'application/json', text: [:] as JSON
-            return
-        }
-
-        def rates = calendarService.getClubAttendanceRates(startDate, endDate)
+        def rates = calendarService.getClubAttendanceRates(params.start, params.end)
         render contentType: 'application/json', text: rates as JSON
     }
 
     /**
-     * GET /universal/{domainName}
-     * List all instances of a domain class with optional pagination and search
+     * GET /api/universal/{domainName}
+     * REST API endpoint - returns JSON list of all instances
+     * For HTMX template rendering, use showView with data[key]=list:DomainClass instead
      */
     def list() {
         String domainName = params.domainName
         Class domainClass = getDomainClass(domainName)
-        
+
         if (!domainClass) {
             render status: 404, text: "Domain class '${domainName}' not found"
             return
         }
 
         try {
-            if (params.paginated == 'true') {
-                // Advanced paginated listing
-                def searchableFields = getSearchableFields(domainClass)
-                def result = universalDataService.listPaginated([
-                    domainClass: domainClass,
-                    params: params,
-                    searchableFields: searchableFields,
-                    defaultSort: 'id',
-                    defaultOrder: 'desc'
-                ])
-                
-                if (isHtmxRequest()) {
-                    // Render template fragment for HTMX
-                    render(template: 'shared/listTable', model: [result: result, domainName: domainName])
-                    return
-                } else if (isJsonRequest()) {
-                    render result as JSON
-                } else {
-                    [result: result, domainName: domainName]
-                }
-            } else {
-                // Simple listing
-                def instances = universalDataService.list(domainClass)
-                
-                if (isHtmxRequest()) {
-                    // Render template fragment for HTMX
-                    render(template: 'shared/listItems', model: [instances: instances, domainName: domainName])
-                    return
-                } else if (isJsonRequest()) {
-                    render instances as JSON
-                } else {
-                    [instances: instances, domainName: domainName]
-                }
-            }
+            def instances = universalDataService.list(domainClass)
+            render instances as JSON
         } catch (Exception e) {
-            log.error("Error listing ${domainName}: ${e.message}")
+            println "ERROR: Error listing ${domainName}: ${e.message}"
             render status: 500, text: "Error listing ${domainName}"
         }
     }
@@ -325,7 +219,7 @@ class UniversalController {
                 [instance: instance, domainName: domainName]
             }
         } catch (Exception e) {
-            log.error("Error showing ${domainName} ${id}: ${e.message}")
+            println "ERROR: " + ("Error showing ${domainName} ${id}: ${e.message}")
             render status: 500, text: "Error retrieving ${domainName}"
         }
     }
@@ -345,11 +239,7 @@ class UniversalController {
         }
 
         try {
-            // Handle Calendar LocalTime conversion before save
-            Map processedParams = (domainClass == Calendar) ?
-                preprocessCalendarTimeFields(params) : params
-
-            def instance = universalDataService.save(domainClass, processedParams)
+            def instance = universalDataService.save(domainClass, params)
 
             // SSE Broadcasting for today's check-ins (Phase 3)
             if (instance && domainClass == Attendance) {
@@ -400,7 +290,7 @@ class UniversalController {
                 }
             }
         } catch (Exception e) {
-            log.error("Error creating ${domainName}: ${e.message}")
+            println "ERROR: " + ("Error creating ${domainName}: ${e.message}")
             render status: 500, text: "Error creating ${domainName}"
         }
     }
@@ -422,11 +312,7 @@ class UniversalController {
         }
 
         try {
-            // Handle Calendar LocalTime conversion before update
-            Map processedParams = (domainClass == Calendar) ?
-                preprocessCalendarTimeFields(params) : params
-
-            def instance = universalDataService.update(domainClass, id, processedParams)
+            def instance = universalDataService.update(domainClass, id, params)
 
             // SSE Broadcasting for today's check-ins (Phase 3)
             if (instance && domainClass == Attendance) {
@@ -469,7 +355,7 @@ class UniversalController {
                 render status: 400, text: "Failed to update ${domainName}"
             }
         } catch (Exception e) {
-            log.error("Error updating ${domainName} ${id}: ${e.message}")
+            println "ERROR: " + ("Error updating ${domainName} ${id}: ${e.message}")
             render status: 500, text: "Error updating ${domainName}"
         }
     }
@@ -524,7 +410,7 @@ class UniversalController {
                 }
             }
         } catch (Exception e) {
-            log.error("Error deleting ${domainName} ${id}: ${e.message}")
+            println "ERROR: " + ("Error deleting ${domainName} ${id}: ${e.message}")
             render status: 500, text: "Error deleting ${domainName}"
         }
     }
@@ -546,7 +432,7 @@ class UniversalController {
             def count = universalDataService.count(domainClass)
             render contentType: 'application/json', text: [count: count] as JSON
         } catch (Exception e) {
-            log.error("Error counting ${domainName}: ${e.message}")
+            println "ERROR: " + ("Error counting ${domainName}: ${e.message}")
             render status: 500, text: "Error counting ${domainName}"
         }
     }
@@ -673,6 +559,14 @@ class UniversalController {
                 def criteria = parts[2] ?: ''
                 universalDataService.filter(domain, criteria)
             },
+            // Filter count: filterCount:DomainClass:field1=value1,field2=value2
+            // Returns just the count of filtered results (more efficient than filter + .size())
+            // Example: filterCount:Attendance:attendanceDate=today,present=true
+            'filterCount': { parts ->
+                def domain = resolveDomain(parts[1])
+                def criteria = parts[2] ?: ''
+                universalDataService.filterCount(domain, criteria)
+            },
             // Find by field OR get by ID: findByOrGet:DomainClass:field:paramName
             // Tries findBy{Field}(value) first, then get(value) as fallback
             // Example: findByOrGet:Household:qrCode:qrCode
@@ -756,37 +650,10 @@ class UniversalController {
                 // Try without package as fallback
                 return Class.forName(GrailsNameUtils.getClassName(domainName))
             } catch (ClassNotFoundException e2) {
-                log.warn("Domain class not found: ${domainName}")
+                println "WARNING: " + ("Domain class not found: ${domainName}")
                 return null
             }
         }
-    }
-
-    /**
-     * Get searchable fields for a domain class
-     * This is a basic implementation - in real app you might want to configure this per domain
-     */
-    private List<String> getSearchableFields(Class domainClass) {
-        def fields = []
-        
-        // Common searchable fields for most domains
-        if (domainClass.declaredFields.find { it.name == 'name' }) {
-            fields << 'name'
-        }
-        if (domainClass.declaredFields.find { it.name == 'username' }) {
-            fields << 'username'
-        }
-        if (domainClass.declaredFields.find { it.name == 'email' }) {
-            fields << 'email'
-        }
-        if (domainClass.declaredFields.find { it.name == 'title' }) {
-            fields << 'title'
-        }
-        if (domainClass.declaredFields.find { it.name == 'description' }) {
-            fields << 'description'
-        }
-        
-        return fields
     }
 
     /**
@@ -844,7 +711,7 @@ class UniversalController {
             }
 
         } catch (Exception e) {
-            log.debug "SSE client disconnected: ${e.message}"
+            println "DEBUG: " +"SSE client disconnected: ${e.message}"
         } finally {
             sseClients.remove(writer)
             try {

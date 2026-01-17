@@ -234,34 +234,7 @@ function hideSpaContent() {
 }
 
 // Make these functions available globally for the rendered views
-// window.showClubOverview = showClubOverview; // Not used in this dashboard
-// window.showVerseCompletion = showVerseCompletion; // Not used in this dashboard
 window.hideSpaContent = hideSpaContent;
-
-// Simple test - load today's attendance count and display it
-document.addEventListener('DOMContentLoaded', function() {
-    const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
-
-    fetch('/api/universal/Attendance?format=json')
-        .then(response => response.json())
-        .then(data => {
-            // Filter for today's attendance where present=true
-            const todayAttendance = data.filter(attendance => {
-                const attendanceDate = new Date(attendance.attendanceDate).toISOString().split('T')[0];
-                return attendanceDate === today && attendance.present === true;
-            });
-
-
-            // Update the dashboard if the element exists
-            const todayAttendanceElement = document.getElementById('today-attendance');
-            if (todayAttendanceElement) {
-                todayAttendanceElement.textContent = todayAttendance.length;
-            }
-        })
-        .catch(error => {
-            console.error('API test failed:', error);
-        });
-});
 </script>
 
 </body>

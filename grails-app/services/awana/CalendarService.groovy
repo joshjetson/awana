@@ -19,6 +19,21 @@ class CalendarService {
     ]
 
     /**
+     * Parse date string from FullCalendar (ISO format)
+     * Handles both 'yyyy-MM-dd' and 'yyyy-MM-ddTHH:mm:ss' formats
+     */
+    Date parseDate(String value) {
+        if (!value) return null
+        try {
+            // split('T')[0] safely handles both formats
+            return Date.parse('yyyy-MM-dd', value.split('T')[0])
+        } catch (Exception e) {
+            println "WARNING: Date parse failed for value: ${value}"
+            return null
+        }
+    }
+
+    /**
      * Get the most recent Calendar (Awana season)
      */
     Calendar getMostRecentCalendar() {
@@ -29,13 +44,23 @@ class CalendarService {
      * Get calendar events for FullCalendar display
      * Calculates attendance rates for each meeting date
      *
-     * @param startDate Start of date range
-     * @param endDate End of date range
+     * @param startStr Start date string (ISO format from FullCalendar)
+     * @param endStr End date string (ISO format from FullCalendar)
      * @param studentId Optional - filter for specific student
      * @param clubId Optional - filter for specific club
      * @return List of event maps for FullCalendar
      */
-    List<Map> getCalendarEvents(Date startDate, Date endDate, Long studentId = null, Long clubId = null) {
+    List<Map> getCalendarEvents(String startStr, String endStr, Long studentId = null, Long clubId = null) {
+        def startDate = parseDate(startStr)
+        def endDate = parseDate(endStr)
+
+        // Default to 30 days before/after today if not provided
+        if (!startDate || !endDate) {
+            use(groovy.time.TimeCategory) {
+                startDate = startDate ?: (new Date() - 30.days)
+                endDate = endDate ?: (new Date() + 30.days)
+            }
+        }
         def events = []
         def calendar = getMostRecentCalendar()
 
@@ -160,12 +185,20 @@ class CalendarService {
     /**
      * Get club attendance rates for sidebar display
      *
-     * @param viewStartDate Start of view date range (from FullCalendar)
-     * @param viewEndDate End of view date range (from FullCalendar)
+     * @param startStr Start date string (ISO format from FullCalendar)
+     * @param endStr End date string (ISO format from FullCalendar)
      * @return Map of club ID to attendance rate percentage
      */
-    Map<Long, Integer> getClubAttendanceRates(Date viewStartDate, Date viewEndDate) {
+    Map<Long, Integer> getClubAttendanceRates(String startStr, String endStr) {
         def clubAttendanceRates = [:]
+
+        def viewStartDate = parseDate(startStr)
+        def viewEndDate = parseDate(endStr)
+
+        if (!viewStartDate || !viewEndDate) {
+            return clubAttendanceRates
+        }
+
         def calendar = getMostRecentCalendar()
 
         if (!calendar) {
