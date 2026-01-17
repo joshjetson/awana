@@ -320,96 +320,335 @@ hx-vals='{"template": "students/addStudentToHousehold", "data[student]": "get:St
 ---
 
 ### Phase 15: `calendarSetup`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-16)
 **Complexity:** Medium (needs service method for "most recent calendar")
+
+**Files Updated:**
+- `UniversalDataService.groovy` - Added `getMostRecentCalendar()` service method
+- `_attendance.gsp` - Updated both calendar setup buttons
+- `_calendarSetup.gsp` - Updated comment
+- `UniversalController.groovy` - Removed 'calendarSetup' closure
+
+**Pattern:**
+```html
+hx-get="/universal/showView"
+hx-vals='{"template": "attendance/calendarSetup", "data[calendar]": "service:getMostRecentCalendar"}'
+```
+
+**Notes:** Added `getMostRecentCalendar()` to UniversalDataService to get most recent Calendar by ID descending
 
 ---
 
 ### Phase 16: `search`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-16)
 **Complexity:** Medium (has search logic)
+
+**Files Updated:**
+- `UniversalDataService.groovy` - Added generic `search(Class, String fields, String searchTerm)` method using GORM criteria builder
+- `UniversalController.groovy` - Added `search` and `param` instruction handlers, removed 'search' closure
+- `_checkin.gsp` - Updated search input to use declarative pattern
+
+**New Instruction Types Added:**
+- `search:DomainClass:field1,field2:searchParamName` - Generic search across any domain
+- `param:paramName` - Pass a request parameter value to the model
+
+**Pattern:**
+```html
+hx-get="/universal/showView"
+hx-vals='{"template": "checkin/search", "data[households]": "search:Household:name:familySearch", "data[searchTerm]": "param:familySearch"}'
+```
+
+**Notes:** The generic `search` instruction uses GORM criteria builder (not raw HQL) for better compatibility. Can search any domain by any fields. Example: `search:Student:firstName,lastName:q` would search students by first and last name using the `q` parameter
 
 ---
 
 ### Phase 17: `todaysRoster`
-**Status:** NOT STARTED
-**Complexity:** Medium (needs service method for today's attendance query)
+**Status:** COMPLETE (2025-01-16)
+**Complexity:** Medium
+
+**Files Updated:**
+- `UniversalDataService.groovy` - Added generic `filter(Class, String criteria)` method
+- `UniversalController.groovy` - Added `filter` instruction handler, removed 'todaysRoster' closure
+- `index.gsp` - Updated Today's Champions section to use declarative pattern
+- `_todaysRoster.gsp` - Updated to use `attendances` domain objects instead of pre-transformed maps
+
+**New Instruction Type Added:**
+- `filter:DomainClass:field1=value1,field2=value2` - Generic filter with criteria
+- Special values: `today` for date fields (filters to current date)
+
+**Pattern:**
+```html
+hx-get="/universal/showView"
+hx-vals='{"template": "shared/todaysRoster", "data[attendances]": "filter:Attendance:attendanceDate=today,present=true"}'
+```
+
+**Notes:** The generic `filter` instruction can filter any domain by any criteria. Examples:
+- `filter:Attendance:attendanceDate=today,present=true` - today's present students
+- `filter:Student:active=true` - active students
+- `filter:Club:status=open` - open clubs
 
 ---
 
 ### Phase 18: `checkInFamily`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-16)
 **Complexity:** High (QR code lookup, attendance map building)
-**Notes:** Needs service method
+
+**Files Updated:**
+- `UniversalDataService.groovy` - Added generic `findByOrGet(Class, String field, value)` method
+- `UniversalController.groovy` - Added `findByOrGet` and `date` instruction handlers, removed 'checkInFamily' closure
+- `checkin.gsp` - Updated JavaScript `loadFamily()` to use declarative pattern
+- `_familyCheckIn.gsp` - Updated to use `todaysAttendances` list instead of pre-built `attendanceMap`
+
+**New Instruction Types Added:**
+- `findByOrGet:DomainClass:field:paramName` - Tries findBy{Field} first, then get(id) as fallback
+- `date:today` - Returns current date
+
+**Pattern:**
+```javascript
+htmx.ajax('GET', '/universal/showView', {
+    values: {
+        template: 'checkin/familyCheckIn',
+        qrCode: qrCode,
+        'data[household]': 'findByOrGet:Household:qrCode:qrCode',
+        'data[todaysAttendances]': 'filter:Attendance:attendanceDate=today',
+        'data[calendar]': 'service:getMostRecentCalendar',
+        'data[today]': 'date:today'
+    },
+    target: '#family-checkin-area',
+    swap: 'innerHTML'
+});
+```
+
+**Notes:** The nested `checkinStudent` calls remain using old pattern (Phase 33). Template now matches attendances to students with: `todaysAttendances?.find { it.student.id == student.id }`
 
 ---
 
 ### Phase 19: `studentSearch`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-16)
 **Complexity:** High (multiple filter modes)
-**Notes:** Needs service method
+
+**Files Updated:**
+- `UniversalDataService.groovy` - Enhanced `filter` method to support `week` date value
+- `UniversalController.groovy` - Removed 'studentSearch' closure
+- `_students.gsp` - Updated 4 filter buttons to use generic declarative pattern
+- `_studentList.gsp` - Updated to handle `displayMode` for template-side sorting/filtering
+- `students.gsp` - Updated nav search to use `search` instruction
+
+**Pattern (all students):**
+```html
+hx-vals='{"template": "students/studentList", "data[students]": "list:Student", "data[title]": "literal:All Students"}'
+```
+
+**Pattern (top performers - uses displayMode for template-side sorting):**
+```html
+hx-vals='{"template": "students/studentList", "data[students]": "list:Student", "data[title]": "literal:Top Performers", "data[displayMode]": "literal:topPerformers"}'
+```
+
+**Pattern (recent completions - uses filter with week):**
+```html
+hx-vals='{"template": "students/studentList", "data[completions]": "filter:SectionVerseCompletion:completionDate=week", "data[title]": "literal:Recent Verse Completions", "data[displayMode]": "literal:recentCompletions"}'
+```
+
+**Notes:**
+- Title sent from frontend via `literal:xxx` - fully declarative
+- Domain sent from frontend via existing `list:` and `filter:` instructions
+- Complex sorting/filtering (calculated methods) handled in template via `displayMode`
+- Enhanced `filter` to support `week` date value (last 7 days)
 
 ---
 
 ### Phase 20: `verseCompletion`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-16)
 **Complexity:** Medium
+
+**Files Updated:**
+- `_verseCompletion.gsp` - Updated to derive primary book from `student.club.books` relationship instead of receiving `book` parameter
+- `_clubOverview.gsp` - Updated Verses button to use declarative pattern
+- `_sections.gsp` - Updated back button to use declarative pattern
+- `verseCompletion.gsp` - Updated hx-trigger load to use declarative pattern
+- `_studentList.gsp` - Updated Verses button to use declarative pattern
+- `_studentSearch.gsp` - Updated Verses button to use declarative pattern
+- `UniversalController.groovy` - Removed 'verseCompletion' closure
+
+**Pattern:**
+```html
+hx-get="/universal/showView?studentId=${student.id}"
+hx-vals='{"template": "books/verseCompletion", "data[selectedStudent]": "get:Student:studentId"}'
+```
+
+**Notes:** Template derives primary book from student relationship: `selectedStudent?.club?.books?.findAll { it.isPrimary }`. No book parameter needed from frontend.
 
 ---
 
 ### Phase 21: `studentProgress`
-**Status:** NOT STARTED
-**Complexity:** Medium (calculated properties)
+**Status:** COMPLETE (2025-01-16)
+**Complexity:** Simple (no frontend references)
+
+**Files Updated:**
+- `UniversalController.groovy` - Removed 'studentProgress' closure
+
+**Pattern:**
+```html
+hx-get="/universal/showView?studentId=${student.id}"
+hx-vals='{"template": "students/studentProgress", "data[student]": "get:Student:studentId"}'
+```
+
+**Notes:** No frontend references existed - closure was unused. Template is a placeholder ("coming soon") that only needs student object. Template can call `student.getCompletedSections()`, `student.getAttendancePercentage()` directly if needed in future.
 
 ---
 
 ### Phase 22: `storeTransaction`
-**Status:** NOT STARTED
-**Complexity:** Medium (mock data - may change)
+**Status:** COMPLETE (2025-01-16)
+**Complexity:** Simple (no frontend references)
+
+**Files Updated:**
+- `UniversalController.groovy` - Removed 'storeTransaction' closure
+
+**Pattern:**
+```html
+hx-get="/universal/showView?studentId=${student.id}"
+hx-vals='{"template": "shared/storeTransaction", "data[student]": "get:Student:studentId", "data[action]": "param:action"}'
+```
+
+**Notes:** No frontend references existed - closure was unused. Template is a placeholder ("coming soon"). When implemented, store items should come from database via `list:StoreItem` instead of mock data.
 
 ---
 
 ### Phase 23: `clubOverview`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-16)
 **Complexity:** Medium
+
+**Files Updated:**
+- `_students.gsp` - Updated club card click handler to use declarative pattern
+- `_clubOverview.gsp` - Updated to derive students from `club.students` relationship
+- `UniversalController.groovy` - Removed 'clubOverview' closure
+
+**Pattern:**
+```html
+hx-get="/universal/showView?clubId=${club.id}"
+hx-vals='{"template": "clubs/clubOverview", "data[club]": "get:Club:clubId"}'
+```
+
+**Notes:** Template derives students from club relationship: `club?.students?.toList()`. No separate students parameter needed.
 
 ---
 
 ### Phase 24: `attendanceRecord`
-**Status:** NOT STARTED
-**Complexity:** Medium (date parsing, queries)
+**Status:** COMPLETE (2025-01-16)
+**Complexity:** Simple (no frontend references)
+
+**Files Updated:**
+- `UniversalController.groovy` - Removed 'attendanceRecord' closure
+
+**Pattern:**
+```html
+hx-get="/universal/showView?clubId=${club.id}&date=2025-01-16"
+hx-vals='{"template": "checkin/attendanceRecord", "data[club]": "get:Club:clubId", "data[clubs]": "list:Club", "data[attendanceRecords]": "filter:Attendance:attendanceDate=param:date"}'
+```
+
+**Notes:** No frontend references existed - closure was unused. Template is a placeholder ("coming soon"). When implemented, can filter attendance records by club in template.
 
 ---
 
 ### Phase 25: `attendance`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-16)
 **Complexity:** HIGH (~200 lines of business logic)
-**Notes:** Large service method needed for attendance metrics
+
+**Files Updated:**
+- `_attendance.gsp` - Updated to calculate metrics using domain methods (`Calendar.getAttendanceDates()`, `Student.getAttendancePercentage(calendar)`)
+- `attendance.gsp` - Updated to use declarative pattern
+- `_attendanceManagement.gsp` - Updated back button to use declarative pattern
+- `_calendarSetup.gsp` - Updated back button, cancel button, and form submission to use declarative pattern
+- `UniversalController.groovy` - Removed 'attendance' closure (~200 lines)
+
+**Pattern:**
+```html
+hx-get="/universal/showView"
+hx-vals='{"template": "attendance/attendance", "data[calendar]": "service:getMostRecentCalendar", "data[clubs]": "list:Club", "data[totalStudents]": "count:Student"}'
+```
+
+**Notes:**
+- NO new service methods created - used existing domain methods instead
+- `Calendar.getAttendanceDates()` returns all meeting dates in season
+- `Student.getAttendancePercentage(calendar)` calculates per-student attendance rate
+- Template calculates aggregate metrics:
+  - `meetingsCompleted = allMeetingDates.findAll { it <= today }.size()`
+  - `avgAttendance = allStudents.sum { it.getAttendancePercentage(calendar) } / allStudents.size()`
+  - Club rates calculated inline using `club.students.sum { it.getAttendancePercentage(calendar) }`
+- This demonstrates the pattern: pass raw domain data, let template + domain methods handle calculations
 
 ---
 
 ### Phase 26: `calendarEvents`
-**Status:** NOT STARTED
+**Status:** SKIPPED - JSON Endpoint
 **Complexity:** HIGH (returns JSON, complex date/attendance calculations)
-**Notes:** May need dedicated endpoint or service method
+
+**Notes:** This closure returns JSON for FullCalendar, not a template. The declarative template pattern doesn't apply to JSON endpoints. Options:
+1. Leave in viewRenderMap (current approach)
+2. Move to dedicated controller action
+3. Create JSON instruction pattern (adds complexity)
+
+Keeping as-is since it's a fundamentally different use case (AJAX/JSON API vs template rendering).
 
 ---
 
 ### Phase 27: `sections`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-16)
 **Complexity:** Medium
+
+**Files Updated:**
+- `_sections.gsp` - Updated to derive sections, currentSection, and sectionCompletion from domain methods
+- `UniversalController.groovy` - Removed 'sections' closure
+
+**Pattern:**
+```html
+hx-get="/universal/showView?chapterId=${chapter.id}&studentId=${student.id}"
+hx-vals='{"template": "books/sections", "data[chapter]": "get:Chapter:chapterId", "data[selectedStudent]": "get:Student:studentId"}'
+```
+
+**Notes:**
+- Template derives `sections` from `chapter.chapterSections.sort { it.sectionNumber }`
+- Template finds `sectionCompletion` via `SectionVerseCompletion.findByStudentAndChapterSection()`
+- Supports optional `selectedSectionId` param for section navigation
 
 ---
 
 ### Phase 28: `chapterSections`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-16)
 **Complexity:** Medium
+
+**Files Updated:**
+- `_chapterSections.gsp` - Updated to derive sections and completions from domain methods
+- `UniversalController.groovy` - Removed 'chapterSections' closure
+
+**Pattern:**
+```html
+hx-vals='{"template": "books/chapterSections", "data[chapter]": "get:Chapter:chapterId", "data[student]": "get:Student:studentId"}'
+```
+
+**Notes:**
+- Template derives `sections` from `chapter.chapterSections.sort { it.sectionNumber }`
+- Template builds `completions` map by iterating sections and calling `SectionVerseCompletion.findByStudentAndChapterSection()`
 
 ---
 
 ### Phase 29: `attendanceManagement`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-16)
 **Complexity:** Simple
+
+**Files Updated:**
+- `_attendanceManagement.gsp` - Updated to parse meetingDate from param
+- `_attendance.gsp` - Updated JavaScript calls to use declarative pattern
+- `UniversalController.groovy` - Removed 'attendanceManagement' closure
+
+**Pattern:**
+```javascript
+htmx.ajax('GET', '/universal/showView?meetingDate=' + meetingDate, {
+    values: { template: 'attendance/attendanceManagement', 'data[meetingDateStr]': 'param:meetingDate' }
+})
+```
+
+**Notes:** Template parses date from string param or defaults to today
 
 ---
 

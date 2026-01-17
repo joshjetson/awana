@@ -1,7 +1,16 @@
-<%-- 
-Main Attendance & Calendar Management Content Template 
-Loaded via: /renderView?viewType=attendance
+<%--
+Main Attendance & Calendar Management Content Template
+Loaded via: /universal/showView with data[calendar]=service:getMostRecentCalendar, data[clubs]=list:Club, data[totalStudents]=count:Student
 --%>
+
+<%-- Calculate metrics from domain methods --%>
+<g:set var="allMeetingDates" value="${calendar?.getAttendanceDates() ?: []}"/>
+<g:set var="today" value="${new Date()}"/>
+<g:set var="meetingsCompleted" value="${allMeetingDates.findAll { it <= today }.size()}"/>
+<g:set var="totalMeetings" value="${allMeetingDates.size()}"/>
+<%-- Calculate average attendance across all students --%>
+<g:set var="allStudents" value="${clubs?.collectMany { it.students?.toList() ?: [] }?.unique() ?: []}"/>
+<g:set var="avgAttendance" value="${allStudents && calendar ? (allStudents.sum { it.getAttendancePercentage(calendar) } / allStudents.size()) : 0}"/>
 
 <div class="min-h-screen bg-gray-50 pb-20">
     <!-- Header with Real Metrics -->
@@ -14,18 +23,18 @@ Loaded via: /renderView?viewType=attendance
                         <span id="calendar-view-subtitle">Manage Awana calendar, track attendance, and view metrics</span>
                     </div>
                 </div>
-                
+
                 <!-- Real-time Metrics -->
                 <div class="flex space-x-6">
                     <div class="text-center">
                         <div class="text-2xl font-bold text-white" id="avg-attendance-metric">
-                            ${attendanceMetrics?.averageAttendance ? (Math.round(attendanceMetrics.averageAttendance * 10) / 10) : '--'}%
+                            ${avgAttendance ? (Math.round(avgAttendance * 10) / 10) : '--'}%
                         </div>
                         <div class="text-blue-100 text-xs">Average Attendance</div>
                     </div>
                     <div class="text-center">
                         <div class="text-2xl font-bold text-white" id="meetings-completed-metric">
-                            ${attendanceMetrics?.meetingsCompleted ?: 0}/${attendanceMetrics?.totalMeetings ?: 0}
+                            ${meetingsCompleted}/${totalMeetings}
                         </div>
                         <div class="text-blue-100 text-xs">Meetings This Season</div>
                     </div>
@@ -48,7 +57,8 @@ Loaded via: /renderView?viewType=attendance
             <div class="bg-gradient-to-r from-blue-600 to-purple-600 text-white p-6">
                 <div class="flex items-center justify-between mb-4">
                     <h2 class="text-xl font-bold">Awana Calendar</h2>
-                    <button <g:if test="${calendar}">hx-get="/renderView?viewType=calendarSetup&calendarId=${calendar.id}"</g:if><g:else>hx-get="/renderView?viewType=calendarSetup"</g:else>
+                    <button hx-get="/universal/showView"
+                            hx-vals='{"template": "attendance/calendarSetup", "data[calendar]": "service:getMostRecentCalendar"}'
                             hx-target="#attendance-page-content"
                             hx-swap="innerHTML"
                             class="bg-white bg-opacity-20 hover:bg-opacity-30 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition-colors">
@@ -134,18 +144,20 @@ Loaded via: /renderView?viewType=attendance
                         <!-- Club Controls (Default View) -->
                         <div id="clubs-view" class="space-y-3">
                             <g:each in="${clubs}" var="club">
+                                <g:set var="clubStudents" value="${club.students?.toList() ?: []}"/>
+                                <g:set var="clubRate" value="${clubStudents && calendar ? Math.round(clubStudents.sum { it.getAttendancePercentage(calendar) } / clubStudents.size()) : 0}"/>
                                 <div class="bg-white rounded-lg p-3 shadow-sm hover:shadow-md transition-shadow cursor-pointer border-l-4 ${club.name == 'Cubbies' ? 'border-yellow-400' : club.name == 'Sparks' ? 'border-orange-400' : club.name.contains('T&T') ? 'border-blue-400' : 'border-purple-400'}"
                                      onclick="showClubStudents('${club.id}', '${club.name}')">
                                     <div class="flex items-center justify-between">
                                         <div>
                                             <h4 class="font-semibold text-gray-900 text-sm">${club.name}</h4>
-                                            <p class="text-xs text-gray-600">${club.students?.size() ?: 0} students</p>
+                                            <p class="text-xs text-gray-600">${clubStudents.size()} students</p>
                                         </div>
                                         <div class="text-right">
                                             <div class="text-lg font-bold ${club.name == 'Cubbies' ? 'text-yellow-600' : club.name == 'Sparks' ? 'text-orange-600' : club.name.contains('T&T') ? 'text-blue-600' : 'text-purple-600'}">
-                                                ${clubMonthlyRates[club.id] ?: 0}%
+                                                ${clubRate}%
                                             </div>
-                                            <div class="text-xs text-gray-500">Monthly Rate</div>
+                                            <div class="text-xs text-gray-500">Attendance Rate</div>
                                         </div>
                                     </div>
                                 </div>
@@ -172,7 +184,8 @@ Loaded via: /renderView?viewType=attendance
                     </div>
                     <h3 class="text-lg font-medium text-gray-900 mb-2">No Calendar Set</h3>
                     <p class="text-gray-600 mb-4">Create an Awana calendar to start tracking attendance</p>
-                    <button hx-get="/renderView?viewType=calendarSetup"
+                    <button hx-get="/universal/showView"
+                            hx-vals='{"template": "attendance/calendarSetup", "data[calendar]": "service:getMostRecentCalendar"}'
                             hx-target="#attendance-page-content"
                             hx-swap="innerHTML"
                             class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition-colors">
@@ -199,27 +212,29 @@ Loaded via: /renderView?viewType=attendance
             
             <div class="space-y-4">
                 <g:each in="${clubs}" var="club">
+                    <g:set var="overviewClubStudents" value="${club.students?.toList() ?: []}"/>
+                    <g:set var="overviewClubRate" value="${overviewClubStudents && calendar ? Math.round(overviewClubStudents.sum { it.getAttendancePercentage(calendar) } / overviewClubStudents.size()) : 0}"/>
                     <div class="border border-gray-200 rounded-lg p-4 hover:bg-gray-50 transition-colors cursor-pointer">
                         <div class="flex items-center justify-between">
                             <div class="flex items-center space-x-3">
-                                <div class="w-12 h-12 ${club.name == 'Cubbies' ? 'bg-yellow-100' : 
-                                                         club.name == 'Sparks' ? 'bg-orange-100' : 
-                                                         club.name == 'Truth & Training' ? 'bg-blue-100' : 
+                                <div class="w-12 h-12 ${club.name == 'Cubbies' ? 'bg-yellow-100' :
+                                                         club.name == 'Sparks' ? 'bg-orange-100' :
+                                                         club.name == 'Truth & Training' ? 'bg-blue-100' :
                                                          'bg-purple-100'} rounded-lg flex items-center justify-center">
-                                    <svg class="w-6 h-6 ${club.name == 'Cubbies' ? 'text-yellow-600' : 
-                                                           club.name == 'Sparks' ? 'text-orange-600' : 
-                                                           club.name == 'Truth & Training' ? 'text-blue-600' : 
+                                    <svg class="w-6 h-6 ${club.name == 'Cubbies' ? 'text-yellow-600' :
+                                                           club.name == 'Sparks' ? 'text-orange-600' :
+                                                           club.name == 'Truth & Training' ? 'text-blue-600' :
                                                            'text-purple-600'}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
                                     </svg>
                                 </div>
                                 <div>
                                     <h4 class="font-semibold text-gray-900">${club.name}</h4>
-                                    <p class="text-sm text-gray-600">${club.students?.size() ?: 0} students</p>
+                                    <p class="text-sm text-gray-600">${overviewClubStudents.size()} students</p>
                                 </div>
                             </div>
                             <div class="text-right">
-                                <div class="text-lg font-bold text-green-600">${clubAttendanceRates[club.id] ?: 0}%</div>
+                                <div class="text-lg font-bold text-green-600">${overviewClubRate}%</div>
                                 <div class="text-sm text-gray-500">Avg Attendance</div>
                             </div>
                         </div>
@@ -415,7 +430,11 @@ Loaded via: /renderView?viewType=attendance
             console.log('Meeting date from event:', meetingDate);
             
             // Navigate to attendance management for this date
-            htmx.ajax('GET', '/renderView?viewType=attendanceManagement&meetingDate=' + meetingDate, {
+            htmx.ajax('GET', '/universal/showView?meetingDate=' + meetingDate, {
+                values: {
+                    template: 'attendance/attendanceManagement',
+                    'data[meetingDateStr]': 'param:meetingDate'
+                },
                 target: '#attendance-page-content',
                 swap: 'innerHTML'
             });
@@ -428,11 +447,11 @@ Loaded via: /renderView?viewType=attendance
     function showDateActions(date) {
         console.log('Date clicked:', date);
         console.log('Date type:', typeof date);
-        
+
         // Check if this is an Awana meeting day
         const dayOfWeek = date.toLocaleDateString('en-US', { weekday: 'long' });
         console.log('Day of week:', dayOfWeek);
-        
+
         <g:if test="${calendar}">
         console.log('Calendar day of week: ${calendar.dayOfWeek}');
         if (dayOfWeek === '${calendar.dayOfWeek}') {
@@ -440,7 +459,11 @@ Loaded via: /renderView?viewType=attendance
             // Navigate to attendance management for this date
             const meetingDate = date.toISOString().split('T')[0];
             console.log('Meeting date:', meetingDate);
-            htmx.ajax('GET', '/renderView?viewType=attendanceManagement&meetingDate=' + meetingDate, {
+            htmx.ajax('GET', '/universal/showView?meetingDate=' + meetingDate, {
+                values: {
+                    template: 'attendance/attendanceManagement',
+                    'data[meetingDateStr]': 'param:meetingDate'
+                },
                 target: '#attendance-page-content',
                 swap: 'innerHTML'
             });

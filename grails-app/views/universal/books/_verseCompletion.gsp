@@ -1,3 +1,10 @@
+<%--
+Verse Completion Template
+Loaded via: /universal/showView with data[selectedStudent]=get:Student:studentId
+Primary book derived from student.club.books relationship
+--%>
+<g:set var="books" value="${selectedStudent?.club?.books?.findAll { it.isPrimary } ?: []}"/>
+
 <div class="min-h-screen">
     <!-- Fun Header with Student Info -->
     <div class="bg-gradient-to-r from-purple-600 via-blue-600 to-green-500 text-white px-4 py-6 relative overflow-hidden rounded-2xl">
@@ -11,7 +18,8 @@
 
         <div class="max-w-4xl mx-auto relative z-10">
             <!-- Back Button -->
-            <button hx-get="/renderView?viewType=clubOverview&clubId=${selectedStudent?.club?.id}"
+            <button hx-get="/universal/showView?clubId=${selectedStudent?.club?.id}"
+                    hx-vals='{"template": "clubs/clubOverview", "data[club]": "get:Club:clubId"}'
                     hx-target="#main-content-area"
                     hx-swap="innerHTML"
                     class="inline-flex items-center space-x-2 text-white hover:text-yellow-200 font-medium mb-4 transition-colors">
@@ -74,8 +82,9 @@
                             <g:if test="${book.chapters}">
                                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                                     <g:each in="${book.chapters.sort { it.chapterNumber }}" var="chapter">
-                                        <div class="bg-gradient-to-br from-blue-50 to-purple-50 rounded-xl p-4 border border-blue-200 hover:shadow-lg transition-all duration-300 cursor-pointer chapter-card transform hover:scale-105" 
-                                             hx-get="/renderView?viewType=sections&chapterId=${chapter.id}&studentId=${selectedStudent?.id}"
+                                        <div class="bg-gradient-to-br from-blue-50 to-purple-50 rounded-xl p-4 border border-blue-200 hover:shadow-lg transition-all duration-300 cursor-pointer chapter-card transform hover:scale-105"
+                                             hx-get="/universal/showView?chapterId=${chapter.id}&studentId=${selectedStudent?.id}"
+                                             hx-vals='{"template": "books/sections", "data[chapter]": "get:Chapter:chapterId", "data[selectedStudent]": "get:Student:studentId"}'
                                              hx-target="#main-content-area"
                                              hx-swap="innerHTML">
 

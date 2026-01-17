@@ -19,7 +19,8 @@ Loaded via: /universal/showView with template=checkin/checkin, data[households]=
                class="w-full px-4 py-3 text-lg border-2 border-gray-300 rounded-xl
                       focus:border-blue-500 focus:ring-4 focus:ring-blue-200 focus:outline-none
                       placeholder-gray-400"
-               hx-get="/renderView?viewType=search"
+               hx-get="/universal/showView"
+               hx-vals='{"template": "checkin/search", "data[households]": "search:Household:name:familySearch", "data[searchTerm]": "param:familySearch"}'
                hx-trigger="keyup changed delay:300ms, load"
                hx-target="#household-search-results"
                hx-swap="innerHTML">

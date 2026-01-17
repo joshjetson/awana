@@ -79,448 +79,34 @@ class UniversalController {
      * Frontend can specify viewType and context to render specific views
      */
     private def viewRenderMap = [
-        'checkInFamily': { params ->
-            String qrCode = params.qrCode ?: params.householdId
-            
-            if (!qrCode) {
-                throw new IllegalArgumentException("QR Code or household ID required")
-            }
-
-            def household = Household.findByQrCode(qrCode) ?: Household.get(qrCode)
-            if (!household) {
-                throw new IllegalArgumentException("Family not found")
-            }
-
-            def students = household.getAllStudents()
-            def today = new Date()
-            def attendanceMap = [:]
-
-            students.each { student ->
-                def todaysAttendance = Attendance.findByStudentAndAttendanceDate(student, today)
-                attendanceMap[student.id] = todaysAttendance
-            }
-
-            // Get the current calendar for the reusable checkinStudent template
-            def calendar = Calendar.list([sort: 'id', order: 'desc'])?.find()
-
-            return [
-                template: 'checkin/familyCheckIn',
-                model: [
-                    household: household,
-                    students: students,
-                    attendanceMap: attendanceMap,
-                    today: today,
-                    calendar: calendar
-                ]
-            ]
-        },
-        'studentSearch': { params ->
-            def clubs = universalDataService.list(Club)
-            def students = []
-            def title = "Student Search"
-            def filter = params.filter
-            def showAll = params.showAll == 'true'
-            
-            if (showAll) {
-                students = universalDataService.list(Student)
-                title = "All Students"
-            } else if (filter) {
-                switch (filter) {
-                    case 'topPerformers':
-                        students = Student.list().sort { -it.calculateTotalBucks() }.take(10)
-                        title = "Top Performers"
-                        break
-                    case 'recentCompletions':
-                        def weekAgo = LocalDate.now().minus(7, ChronoUnit.DAYS)
-                        def weekAgoDate = Date.from(weekAgo.atStartOfDay(ZoneId.systemDefault()).toInstant())
-                        def recentCompletions = SectionVerseCompletion.findAll(
-                            "FROM SectionVerseCompletion WHERE completionDate >= :weekAgo ORDER BY completionDate DESC",
-                            [weekAgo: weekAgoDate]
-                        ).take(20)
-                        students = recentCompletions.collect { it.student }.unique()
-                        title = "Recent Verse Completions"
-                        break
-                    case 'needsAttention':
-                        students = Student.list().findAll { it.calculateTotalBucks() < 5 }
-                        title = "Students Needing Attention"
-                        break
-                }
-            }
-            
-            // If showing filtered results, use the simple student list template
-            if (showAll || filter) {
-                return [
-                    template: 'students/studentList',
-                    model: [
-                        students: students,
-                        title: title
-                    ]
-                ]
-            } else {
-                // Otherwise show the full search interface
-                return [
-                    template: 'students/studentSearch',
-                    model: [
-                        clubs: clubs,
-                        studentCount: universalDataService.count(Student)
-                    ]
-                ]
-            }
-        },
-        'verseCompletion': { params ->
-            Long studentId = params.long('studentId')
-            def selectedStudent = studentId ? universalDataService.getById(Student, studentId) : null
-            
-            // Load only the primary book with all chapters and sections (same as editBook pattern)
-            def books = []
-            if (selectedStudent?.club?.books) {
-                def primaryBook = selectedStudent.club.books.find { it.isPrimary }
-                if (primaryBook) {
-                    def fullBook = universalDataService.getById(Book, primaryBook.id)
-                    books << fullBook
-                }
-            }
-            
-            return [
-                template: 'books/verseCompletion',
-                model: [
-                    selectedStudent: selectedStudent,
-                    books: books
-                ]
-            ]
-        },
-        'studentProgress': { params ->
-            Long studentId = params.long('studentId')
-            
-            if (!studentId) {
-                throw new IllegalArgumentException("Student ID required")
-            }
-            
-            def student = universalDataService.getById(Student, studentId)
-            if (!student) {
-                throw new IllegalArgumentException("Student not found")
-            }
-
-            def completedSections = student.getCompletedSections()
-            def attendanceHistory = student.attendances?.sort { -it.attendanceDate.time }
-            def attendancePercentage = student.getAttendancePercentage()
-
-            return [
-                template: 'students/studentProgress',
-                model: [
-                    student: student,
-                    completedSections: completedSections,
-                    attendanceHistory: attendanceHistory,
-                    attendancePercentage: attendancePercentage
-                ]
-            ]
-        },
-        'storeTransaction': { params ->
-            Long studentId = params.long('studentId')
-            String action = params.action // 'browse', 'purchase', 'balance'
-            
-            def student = null
-            if (studentId) {
-                student = universalDataService.getById(Student, studentId)
-            }
-
-            // Mock store items (in real app these would be in database)
-            def storeItems = [
-                [id: 1, name: 'Candy Bar', price: 2, category: 'Snacks', inStock: true],
-                [id: 2, name: 'Small Toy', price: 5, category: 'Toys', inStock: true],
-                [id: 3, name: 'Bible Stickers', price: 1, category: 'Stickers', inStock: true],
-                [id: 4, name: 'Pencil', price: 3, category: 'School Supplies', inStock: true],
-                [id: 5, name: 'Big Prize', price: 15, category: 'Special', inStock: true]
-            ]
-
-            return [
-                template: 'shared/storeTransaction', 
-                model: [
-                    student: student,
-                    storeItems: storeItems,
-                    action: action ?: 'browse'
-                ]
-            ]
-        },
-        'clubOverview': { params ->
-            Long clubId = params.long('clubId')
-            
-            def club = null
-            def students = []
-            
-            if (clubId) {
-                club = universalDataService.getById(Club, clubId)
-                students = club?.students?.toList() ?: []
-            }
-
-            def clubs = universalDataService.list(Club)
-
-            return [
-                template: 'clubs/clubOverview',
-                model: [
-                    club: club,
-                    clubs: clubs,
-                    students: students
-                ]
-            ]
-        },
-        'attendanceRecord': { params ->
-            String dateStr = params.date ?: new SimpleDateFormat('yyyy-MM-dd').format(new Date())
-            Date selectedDate = Date.parse('yyyy-MM-dd', dateStr)
-            Long clubId = params.long('clubId')
-            
-            def club = null
-            def attendanceRecords = []
-            
-            if (clubId) {
-                club = universalDataService.getById(Club, clubId)
-                attendanceRecords = Attendance.findAllByAttendanceDateAndStudentInList(
-                    selectedDate, 
-                    club.getActiveStudents()
-                )
-            } else {
-                attendanceRecords = Attendance.findAllByAttendanceDate(selectedDate)
-            }
-
-            def clubs = universalDataService.list(Club)
-
-            return [
-                template: 'checkin/attendanceRecord',
-                model: [
-                    selectedDate: selectedDate,
-                    club: club,
-                    clubs: clubs,
-                    attendanceRecords: attendanceRecords
-                ]
-            ]
-        },
+        // 'checkInFamily' - REMOVED: Migrated to declarative pattern (Phase 18)
+        // Use: /universal/showView with data[household]=findByOrGet:Household:qrCode:qrCode, data[todaysAttendances]=filter:Attendance:attendanceDate=today, etc.
+        // 'studentSearch' - REMOVED: Migrated to declarative pattern (Phase 19)
+        // All buttons use generic instructions: data[students]=list:Student, data[title]=literal:xxx, data[displayMode]=literal:xxx
+        // Template handles sorting/filtering via displayMode (topPerformers, needsAttention, recentCompletions)
+        // 'verseCompletion' - REMOVED: Migrated to declarative pattern (Phase 20)
+        // Use: /universal/showView?studentId=X with data[selectedStudent]=get:Student:studentId
+        // Template derives primary book from student.club.books relationship
+        // 'studentProgress' - REMOVED: Migrated to declarative pattern (Phase 21)
+        // Use: /universal/showView?studentId=X with data[student]=get:Student:studentId
+        // Template can call student.getCompletedSections(), student.getAttendancePercentage() etc directly
+        // 'storeTransaction' - REMOVED: Migrated to declarative pattern (Phase 22)
+        // Use: /universal/showView?studentId=X with data[student]=get:Student:studentId, data[action]=param:action
+        // Template is placeholder - when implemented, store items should come from database via list:StoreItem
+        // 'clubOverview' - REMOVED: Migrated to declarative pattern (Phase 23)
+        // Use: /universal/showView?clubId=X with data[club]=get:Club:clubId
+        // Template derives students from club.students relationship
+        // 'attendanceRecord' - REMOVED: Migrated to declarative pattern (Phase 24)
+        // Use: /universal/showView with data[club]=get:Club:clubId, data[clubs]=list:Club,
+        //      data[attendanceRecords]=filter:Attendance:attendanceDate=param:date
+        // Template is placeholder - when implemented, can filter records by club in template
         // 'clubs' - REMOVED: Migrated to declarative pattern (Phase 1)
         // Use: /universal/showView?template=clubs/clubs&data[clubs]=list:Club&data[clubCount]=count:Club
-        'attendance': { params ->
-            def calendar = Calendar.list([sort: 'id', order: 'desc'])?.find() // Get the most recent calendar
-            def clubs = universalDataService.list(Club)
-            def totalStudents = universalDataService.count(Student)
-            
-            // Calculate real attendance metrics
-            def attendanceMetrics = [:]
-            if (calendar) {
-                use(TimeCategory) {
-                    // Get current month meetings for meetings count
-                    def currentMonthEnd = new Date()
-                    def currentMonthStart = currentMonthEnd - 30.days
-                    
-                    // Count meetings this month
-                    def allAttendances = Attendance.findAll()
-                    def thisMonthAttendances = allAttendances.findAll { attendance ->
-                        attendance.attendanceDate >= currentMonthStart && attendance.attendanceDate <= currentMonthEnd
-                    }
-                    
-                    // Keep monthly calculation for any legacy code that might need it
-                    def sdf = new SimpleDateFormat('yyyy-MM-dd')
-                    def monthlyMeetingDates = thisMonthAttendances.collect { sdf.format(it.attendanceDate) }.unique()
-                    // (Note: attendanceMetrics.totalMeetings and meetingsCompleted will be overridden by season calculation below)
-                    
-                    // Calculate SEASON-WIDE average attendance using proper formula like club calculations
-                    def dayMap = [
-                        'Sunday': java.util.Calendar.SUNDAY,
-                        'Monday': java.util.Calendar.MONDAY,
-                        'Tuesday': java.util.Calendar.TUESDAY,
-                        'Wednesday': java.util.Calendar.WEDNESDAY,
-                        'Thursday': java.util.Calendar.THURSDAY,
-                        'Friday': java.util.Calendar.FRIDAY,
-                        'Saturday': java.util.Calendar.SATURDAY
-                    ]
-                    def meetingDay = dayMap[calendar.dayOfWeek]
-                    
-                    // Count all meetings in the season so far (up to today)
-                    def seasonMeetingDates = []
-                    def tempCal = java.util.Calendar.getInstance()
-                    tempCal.setTime(calendar.startDate)
-                    def today = new Date()
-                    
-
-                    while (tempCal.getTime() <= calendar.endDate) {
-                        if (tempCal.get(java.util.Calendar.DAY_OF_WEEK) == meetingDay) {
-                            seasonMeetingDates.add(new Date(tempCal.getTimeInMillis()))
-                        }
-                        tempCal.add(java.util.Calendar.DAY_OF_MONTH, 1)
-                    }
-                    
-
-                    // Calculate season meetings - total meetings vs meetings that have passed
-                    attendanceMetrics.totalMeetings = seasonMeetingDates.size()  // Use actual count, not hardcoded 36
-                    def pastMeetings = seasonMeetingDates.findAll { it <= today }
-                    attendanceMetrics.meetingsCompleted = pastMeetings.size()
-                    
-
-                    // Calculate total possible vs actual present
-                    def totalPresentCount = 0
-                    seasonMeetingDates.each { meetingDate ->
-                        def dayAttendances = Attendance.findAllByAttendanceDate(meetingDate)
-                        totalPresentCount += dayAttendances.count { it.present }
-                    }
-                    
-                    def totalPossibleAttendances = seasonMeetingDates.size() * totalStudents
-                    attendanceMetrics.averageAttendance = totalPossibleAttendances > 0 ? 
-                        (totalPresentCount / totalPossibleAttendances) * 100 : 0
-                    
-                }
-            }
-            
-            // Calculate club-specific attendance rates for sidebar (calendar season dates)
-            def clubAttendanceRates = [:]
-            clubs.each { club ->
-                def clubStudents = club.students?.toList() ?: []
-                if (clubStudents.size() > 0 && calendar) {
-                    // Count all possible meeting dates in the calendar season
-                    def meetingDay = null
-                    def dayMap = [
-                        'Sunday': java.util.Calendar.SUNDAY,
-                        'Monday': java.util.Calendar.MONDAY,
-                        'Tuesday': java.util.Calendar.TUESDAY,
-                        'Wednesday': java.util.Calendar.WEDNESDAY,
-                        'Thursday': java.util.Calendar.THURSDAY,
-                        'Friday': java.util.Calendar.FRIDAY,
-                        'Saturday': java.util.Calendar.SATURDAY
-                    ]
-                    meetingDay = dayMap[calendar.dayOfWeek]
-                    
-                    // Count total possible meeting dates in season
-                    def totalMeetingDates = 0
-                    if (meetingDay) {
-                        def cal = java.util.Calendar.getInstance()
-                        cal.setTime(calendar.startDate)
-                        while (cal.getTime() <= calendar.endDate) {
-                            if (cal.get(java.util.Calendar.DAY_OF_WEEK) == meetingDay) {
-                                totalMeetingDates++
-                            }
-                            cal.add(java.util.Calendar.DAY_OF_MONTH, 1)
-                        }
-                    }
-                    
-                    if (totalMeetingDates > 0) {
-                        // Count actual present students across all meetings
-                        def totalPresentCount = 0
-                        clubStudents.each { student ->
-                            def studentAttendances = student.attendances?.findAll { attendance ->
-                                attendance.attendanceDate && attendance.present &&
-                                attendance.attendanceDate >= calendar.startDate && 
-                                attendance.attendanceDate <= calendar.endDate
-                            } ?: []
-                            totalPresentCount += studentAttendances.size()
-                        }
-                        
-                        // Calculate rate: actualPresent / (totalMeetings × totalStudents)
-                        def totalPossibleAttendances = totalMeetingDates * clubStudents.size()
-                        def rate = Math.round((totalPresentCount / totalPossibleAttendances) * 100)
-                        clubAttendanceRates[club.id] = rate
-                    } else {
-                        clubAttendanceRates[club.id] = 0
-                    }
-                } else {
-                    clubAttendanceRates[club.id] = 0
-                }
-            }
-            
-            // Calculate monthly rates for sidebar (current month)
-            def clubMonthlyRates = [:]
-            if (calendar) {
-                use(TimeCategory) {
-                    def today = new Date()
-                    def cal = java.util.Calendar.getInstance()
-                    cal.setTime(today)
-                    
-                    // Set to first day of current month
-                    cal.set(java.util.Calendar.DAY_OF_MONTH, 1)
-                    cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
-                    cal.set(java.util.Calendar.MINUTE, 0)
-                    cal.set(java.util.Calendar.SECOND, 0)
-                    cal.set(java.util.Calendar.MILLISECOND, 0)
-                    def monthStart = cal.getTime()
-                    
-                    // Set to last day of current month  
-                    cal.set(java.util.Calendar.DAY_OF_MONTH, cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH))
-                    cal.set(java.util.Calendar.HOUR_OF_DAY, 23)
-                    cal.set(java.util.Calendar.MINUTE, 59)
-                    cal.set(java.util.Calendar.SECOND, 59)
-                    def monthEnd = cal.getTime()
-                    
-                    def dayMap = [
-                        'Sunday': java.util.Calendar.SUNDAY,
-                        'Monday': java.util.Calendar.MONDAY,
-                        'Tuesday': java.util.Calendar.TUESDAY,
-                        'Wednesday': java.util.Calendar.WEDNESDAY,
-                        'Thursday': java.util.Calendar.THURSDAY,
-                        'Friday': java.util.Calendar.FRIDAY,
-                        'Saturday': java.util.Calendar.SATURDAY
-                    ]
-                    def meetingDay = dayMap[calendar.dayOfWeek]
-                    
-                    clubs.each { club ->
-                        def clubStudents = club.students?.toList() ?: []
-                        if (clubStudents.size() > 0 && meetingDay) {
-                            // Count meetings in current month
-                            def monthMeetingDates = []
-                            def tempCal = java.util.Calendar.getInstance()
-                            tempCal.setTime(monthStart)
-                            while (tempCal.getTime() <= monthEnd) {
-                                if (tempCal.get(java.util.Calendar.DAY_OF_WEEK) == meetingDay) {
-                                    def tempMeetingDate = new Date(tempCal.getTimeInMillis())
-                                    if (tempMeetingDate >= calendar.startDate && tempMeetingDate <= calendar.endDate) {
-                                        monthMeetingDates.add(tempMeetingDate)
-                                    }
-                                }
-                                tempCal.add(java.util.Calendar.DAY_OF_MONTH, 1)
-                            }
-                            
-                            if (monthMeetingDates.size() > 0) {
-                                // Calculate monthly attendance rate
-                                def totalPresentCount = 0
-                                monthMeetingDates.each { meetingDate ->
-                                    def clubAttendances = Attendance.withCriteria {
-                                        eq('attendanceDate', meetingDate)
-                                        'in'('student', clubStudents)
-                                    }
-                                    totalPresentCount += clubAttendances.count { it.present }
-                                }
-                                
-                                def totalPossibleAttendances = monthMeetingDates.size() * clubStudents.size()
-                                def rate = totalPossibleAttendances > 0 ? 
-                                    Math.round((totalPresentCount / totalPossibleAttendances) * 100) : 0
-                                
-                                clubMonthlyRates[club.id] = rate
-                            } else {
-                                clubMonthlyRates[club.id] = 0
-                            }
-                        } else {
-                            clubMonthlyRates[club.id] = 0
-                        }
-                    }
-                }
-            }
-            
-            return [
-                template: 'attendance/attendance',
-                model: [
-                    calendar: calendar,
-                    clubs: clubs,
-                    totalStudents: totalStudents,
-                    attendanceMetrics: attendanceMetrics,
-                    clubAttendanceRates: clubAttendanceRates,
-                    clubMonthlyRates: clubMonthlyRates
-                ]
-            ]
-        },
-        'calendarSetup': { params ->
-            // Always get the most recent calendar for editing
-            def calendar = Calendar.list([sort: 'id', order: 'desc'])?.find()
-            log.info("CalendarSetup - Found calendar: ${calendar != null}, ID: ${calendar?.id}")
-            
-            return [
-                template: 'attendance/calendarSetup',
-                model: [calendar: calendar]
-            ]
-        },
+        // 'attendance' - REMOVED: Migrated to declarative pattern (Phase 25)
+        // Use: /universal/showView with data[calendar]=service:getMostRecentCalendar, data[clubs]=list:Club, data[totalStudents]=count:Student
+        // Template calculates metrics using Calendar.getAttendanceDates() and Student.getAttendancePercentage(calendar) domain methods
+        // 'calendarSetup' - REMOVED: Migrated to declarative pattern (Phase 15)
+        // Use: /universal/showView?template=attendance/calendarSetup&data[calendar]=service:getMostRecentCalendar
         'calendarEvents': { params ->
             // Parse date strings from FullCalendar
             def startDate = parseDate(params.start)
@@ -665,77 +251,12 @@ class UniversalController {
         // Use: /universal/showView?template=checkin/checkin&data[households]=list:Household
         // 'students' - REMOVED: Migrated to declarative pattern (Phase 2)
         // Use: /universal/showView?template=students/students&data[clubs]=list:Club&data[studentCount]=count:Student
-        'sections': { params ->
-            Long chapterId = params.long('chapterId')
-            Long sectionId = params.long('sectionId')
-            Long studentId = params.long('refreshStudentId') ?: params.long('studentId')
-            
-            // Load the chapter to get its book, then load the full book (same as editBook pattern)
-            def chapter = universalDataService.getById(Chapter, chapterId)
-            def book = null
-            if (chapter?.book) {
-                book = universalDataService.getById(Book, chapter.book.id)
-                // Find the specific chapter within the fully loaded book
-                chapter = book.chapters?.find { it.id == chapterId }
-            }
-            
-            def sections = chapter?.chapterSections?.sort { it.sectionNumber } ?: []
-            def selectedStudent = studentId ? universalDataService.getById(Student, studentId) : null
-            
-            // Get completion for the specific section (or first section if no sectionId)
-            def sectionCompletion = null
-            def currentSection = null
-            if (selectedStudent && sections) {
-                if (sectionId) {
-                    currentSection = universalDataService.getById(ChapterSection, sectionId)
-                } else {
-                    currentSection = sections[0] // Default to first section
-                }
-                
-                if (currentSection) {
-                    sectionCompletion = SectionVerseCompletion.findByStudentAndChapterSection(selectedStudent, currentSection)
-                }
-            }
-            
-            return [
-                template: 'books/sections',
-                model: [sections: sections, chapter: chapter, selectedStudent: selectedStudent, sectionCompletion: sectionCompletion, currentSection: currentSection]
-            ]
-        },
-        'chapterSections': { params ->
-            Long chapterId = params.long('chapterId')
-            Long sectionId = params.long('sectionId')
-            Long studentId = params.long('refreshStudentId') ?: params.long('studentId')
-            
-            // Load the chapter to get its book, then load the full book (exactly like editBook)
-            def chapter = universalDataService.getById(Chapter, chapterId)
-            def book = null
-            if (chapter?.book) {
-                book = universalDataService.getById(Book, chapter.book.id)
-                // Find the specific chapter within the fully loaded book
-                chapter = book.chapters?.find { it.id == chapterId }
-            }
-            
-            def sections = chapter?.chapterSections?.sort { it.sectionNumber } ?: []
-            def student = studentId ? universalDataService.getById(Student, studentId) : null
-            
-            // Get fresh completion data for this student and all sections
-            def completions = [:]
-            if (student && sections) {
-                sections.each { section ->
-                    // Force fresh query by using findBy instead of cached relationships
-                    def completion = SectionVerseCompletion.findByStudentAndChapterSection(student, section)
-                    if (completion) {
-                        completions[section.id] = completion
-                    }
-                }
-            }
-            
-            return [
-                template: 'books/chapterSections',
-                model: [sections: sections, chapter: chapter, student: student, completions: completions]
-            ]
-        },
+        // 'sections' - REMOVED: Migrated to declarative pattern (Phase 27)
+        // Use: /universal/showView with data[chapter]=get:Chapter:chapterId, data[selectedStudent]=get:Student:studentId
+        // Template derives sections from chapter.chapterSections and finds sectionCompletion via SectionVerseCompletion.findByStudentAndChapterSection
+        // 'chapterSections' - REMOVED: Migrated to declarative pattern (Phase 28)
+        // Use: /universal/showView with data[chapter]=get:Chapter:chapterId, data[student]=get:Student:studentId
+        // Template derives sections from chapter.chapterSections and builds completions map via SectionVerseCompletion.findByStudentAndChapterSection
         // 'createHousehold' - REMOVED: Migrated to declarative pattern (Phase 5)
         // Use: /universal/showView?template=students/createHousehold
         // 'manageHouseholds' - REMOVED: Migrated to declarative pattern (Phase 11)
@@ -746,52 +267,12 @@ class UniversalController {
         // Use: /universal/showView?template=students/addStudentToHousehold&data[household]=get:Household:householdId&data[clubs]=list:Club&householdId=X
         // 'editStudent' - REMOVED: Migrated to declarative pattern (Phase 14)
         // Use: /universal/showView?template=students/addStudentToHousehold&data[student]=get:Student:studentId&data[household]=get:Household:householdId&data[clubs]=list:Club&studentId=X&householdId=Y
-        'search': { params ->
-            def searchTerm = params.familySearch?.trim()
-
-            if (!searchTerm) {
-                // No search term - show all households
-                def households = universalDataService.list(Household)
-                return [
-                    template: 'checkin/search',
-                    model: [households: households, searchTerm: '']
-                ]
-            }
-
-            // Search households by name and also find households containing students with matching names
-            def matchingHouseholds = []
-
-            // Direct household name search
-            def householdsByName = Household.findAll(
-                "FROM Household WHERE LOWER(name) LIKE :searchTerm",
-                [searchTerm: "%${searchTerm.toLowerCase()}%"]
-            )
-            matchingHouseholds.addAll(householdsByName)
-
-            // Find households with students matching the search term
-            def studentsMatching = Student.findAll(
-                "FROM Student WHERE LOWER(firstName) LIKE :searchTerm OR LOWER(lastName) LIKE :searchTerm",
-                [searchTerm: "%${searchTerm.toLowerCase()}%"]
-            )
-
-            studentsMatching.each { student ->
-                if (student.household && !matchingHouseholds.contains(student.household)) {
-                    matchingHouseholds.add(student.household)
-                }
-            }
-
-            return [
-                template: 'checkin/search',
-                model: [households: matchingHouseholds, searchTerm: searchTerm]
-            ]
-        },
-        'attendanceManagement': { params ->
-            def meetingDate = parseDate(params.meetingDate) ?: new Date()
-            return [
-                template: 'attendance/attendanceManagement',
-                model: [meetingDate: meetingDate]
-            ]
-        },
+        // 'search' - REMOVED: Migrated to declarative pattern (Phase 16)
+        // Use: /universal/showView?template=checkin/search&data[households]=search:Household:name:familySearch&data[searchTerm]=param:familySearch
+        // Note: Uses generic search instruction - can search any domain by any fields
+        // 'attendanceManagement' - REMOVED: Migrated to declarative pattern (Phase 29)
+        // Use: /universal/showView?meetingDate=YYYY-MM-DD with data[meetingDateStr]=param:meetingDate
+        // Template parses date from string or defaults to today
         'attendanceClubOverview': { params ->
             def meetingDate = parseDate(params.meetingDate) ?: new Date()
             def clubs = universalDataService.list(Club)
@@ -1048,30 +529,8 @@ class UniversalController {
         // Use: /universal/showView?template=books/createBook&data[club]=get:Club:clubId&clubId=X
         // 'editBook' - REMOVED: Migrated to declarative pattern (Phase 10)
         // Use: /universal/showView?template=books/createBook&data[book]=get:Book:bookId&data[club]=get:Club:clubId&data[editMode]=literal:true&bookId=X&clubId=Y
-        'todaysRoster': { params ->
-            // Get today's attendance records where present = true
-            SimpleDateFormat sdf = new SimpleDateFormat('yyyy-MM-dd')
-            String todayStr = sdf.format(new Date())
-
-            def attendances = universalDataService.list(Attendance).findAll { attendance ->
-                if (!attendance.attendanceDate || !attendance.present) return false
-                String attendanceDateStr = sdf.format(attendance.attendanceDate)
-                return attendanceDateStr == todayStr
-            }
-
-            List<Map> roster = attendances.collect { attendance ->
-                [
-                    studentName: "${attendance.student.firstName} ${attendance.student.lastName}",
-                    studentId: attendance.student.id,
-                    club: attendance.student.club?.name
-                ]
-            }
-
-            return [
-                template: 'shared/todaysRoster',
-                model: [roster: roster]
-            ]
-        }
+        // 'todaysRoster' - REMOVED: Migrated to declarative pattern (Phase 17)
+        // Use: /universal/showView?template=shared/todaysRoster&data[attendances]=filter:Attendance:attendanceDate=today,present=true
     ]
 
     /**
@@ -1647,6 +1106,46 @@ class UniversalController {
                 if (value == 'true') return true
                 if (value == 'false') return false
                 return value
+            },
+            // Generic search: search:DomainClass:field1,field2:searchParamName
+            // Example: search:Household:name:familySearch
+            // Example: search:Student:firstName,lastName:q
+            'search'     : { parts ->
+                def domain = resolveDomain(parts[1])
+                def fields = parts[2] ?: 'name'
+                def searchParamName = parts[3] ?: 'searchTerm'
+                def searchTerm = params[searchParamName]
+                universalDataService.search(domain, fields, searchTerm)
+            },
+            // Pass a request parameter value to the model
+            // Example: param:familySearch (passes the value of params.familySearch)
+            'param'      : { parts ->
+                params[parts[1]] ?: ''
+            },
+            // Generic filter: filter:DomainClass:field1=value1,field2=value2
+            // Special values: "today" for date fields
+            // Example: filter:Attendance:attendanceDate=today,present=true
+            'filter'     : { parts ->
+                def domain = resolveDomain(parts[1])
+                def criteria = parts[2] ?: ''
+                universalDataService.filter(domain, criteria)
+            },
+            // Find by field OR get by ID: findByOrGet:DomainClass:field:paramName
+            // Tries findBy{Field}(value) first, then get(value) as fallback
+            // Example: findByOrGet:Household:qrCode:qrCode
+            'findByOrGet': { parts ->
+                def domain = resolveDomain(parts[1])
+                def field = parts[2] ?: 'id'
+                def paramName = parts[3] ?: field
+                def value = params[paramName]
+                universalDataService.findByOrGet(domain, field, value)
+            },
+            // Current date: date:today
+            'date'       : { parts ->
+                if (parts[1] == 'today') {
+                    return new Date().clearTime()
+                }
+                return null
             }
         ]
     }
@@ -1669,11 +1168,20 @@ class UniversalController {
     private Object invokeServiceMethod(String[] parts) {
         String methodName = parts[1]
 
-        if (!universalDataService.metaClass.respondsTo(universalDataService, methodName, Map)) {
-            throw new IllegalArgumentException("Service method not allowed: ${methodName}")
+        // Check if method exists (with or without params)
+        def respondsWithMap = universalDataService.metaClass.respondsTo(universalDataService, methodName, Map)
+        def respondsNoArgs = universalDataService.metaClass.respondsTo(universalDataService, methodName)
+
+        if (!respondsWithMap && !respondsNoArgs) {
+            throw new IllegalArgumentException("Service method not found: ${methodName}")
         }
 
-        return universalDataService."${methodName}"(params)
+        // Call with params if method accepts them, otherwise call without
+        if (respondsWithMap) {
+            return universalDataService."${methodName}"(params)
+        } else {
+            return universalDataService."${methodName}"()
+        }
     }
 
     // ==========================================================

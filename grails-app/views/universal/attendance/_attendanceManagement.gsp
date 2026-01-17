@@ -1,7 +1,10 @@
-<%-- 
-Attendance Management Content Template 
-Loaded via: /renderView?viewType=attendanceManagement&meetingDate=YYYY-MM-DD
+<%--
+Attendance Management Content Template
+Loaded via: /universal/showView?meetingDate=YYYY-MM-DD with data[meetingDateStr]=param:meetingDate
 --%>
+
+<%-- Parse meeting date from param or default to today --%>
+<g:set var="meetingDate" value="${meetingDateStr ? Date.parse('yyyy-MM-dd', meetingDateStr) : new Date()}"/>
 
 <div class="min-h-screen bg-gray-50 pb-20">
     <!-- Header with Search -->
@@ -16,7 +19,8 @@ Loaded via: /renderView?viewType=attendanceManagement&meetingDate=YYYY-MM-DD
                 </div>
                 
                 <!-- Back to Calendar Button -->
-                <button hx-get="/renderView?viewType=attendance"
+                <button hx-get="/universal/showView"
+                        hx-vals='{"template": "attendance/attendance", "data[calendar]": "service:getMostRecentCalendar", "data[clubs]": "list:Club", "data[totalStudents]": "count:Student"}'
                         hx-target="#attendance-page-content"
                         hx-swap="innerHTML"
                         class="bg-white bg-opacity-20 hover:bg-opacity-30 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition-colors">

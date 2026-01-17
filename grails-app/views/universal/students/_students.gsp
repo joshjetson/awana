@@ -30,7 +30,8 @@ Loaded via: /universal/showView with template=students/students, data[clubs]=lis
     <div class="grid md:grid-cols-2 gap-4">
         <g:each in="${clubs}" var="club">
             <div class="border border-gray-200 rounded-lg p-6 hover:shadow-md transition-shadow cursor-pointer"
-                 hx-get="/renderView?viewType=clubOverview&clubId=${club.id}"
+                 hx-get="/universal/showView?clubId=${club.id}"
+                 hx-vals='{"template": "clubs/clubOverview", "data[club]": "get:Club:clubId"}'
                  hx-target="#main-content-area"
                  hx-swap="innerHTML">
                 
@@ -77,7 +78,8 @@ Loaded via: /universal/showView with template=students/students, data[clubs]=lis
     
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
         <!-- All Students -->
-        <button hx-get="/renderView?viewType=studentSearch&showAll=true"
+        <button hx-get="/universal/showView"
+                hx-vals='{"template": "students/studentList", "data[students]": "list:Student", "data[title]": "literal:All Students"}'
                 hx-target="#main-content-area"
                 hx-swap="innerHTML"
                 class="bg-blue-50 hover:bg-blue-100 p-4 rounded-lg text-center transition-colors">
@@ -91,7 +93,8 @@ Loaded via: /universal/showView with template=students/students, data[clubs]=lis
         </button>
 
         <!-- Top Performers -->
-        <button hx-get="/renderView?viewType=studentSearch&filter=topPerformers"
+        <button hx-get="/universal/showView"
+                hx-vals='{"template": "students/studentList", "data[students]": "list:Student", "data[title]": "literal:Top Performers", "data[displayMode]": "literal:topPerformers"}'
                 hx-target="#main-content-area"
                 hx-swap="innerHTML"
                 class="bg-green-50 hover:bg-green-100 p-4 rounded-lg text-center transition-colors">
@@ -105,7 +108,8 @@ Loaded via: /universal/showView with template=students/students, data[clubs]=lis
         </button>
 
         <!-- Recent Completions -->
-        <button hx-get="/renderView?viewType=studentSearch&filter=recentCompletions"
+        <button hx-get="/universal/showView"
+                hx-vals='{"template": "students/studentList", "data[completions]": "filter:SectionVerseCompletion:completionDate=week", "data[title]": "literal:Recent Verse Completions", "data[displayMode]": "literal:recentCompletions"}'
                 hx-target="#main-content-area"
                 hx-swap="innerHTML"
                 class="bg-purple-50 hover:bg-purple-100 p-4 rounded-lg text-center transition-colors">
@@ -119,7 +123,8 @@ Loaded via: /universal/showView with template=students/students, data[clubs]=lis
         </button>
 
         <!-- Needs Attention -->
-        <button hx-get="/renderView?viewType=studentSearch&filter=needsAttention"
+        <button hx-get="/universal/showView"
+                hx-vals='{"template": "students/studentList", "data[students]": "list:Student", "data[title]": "literal:Students Needing Attention", "data[displayMode]": "literal:needsAttention"}'
                 hx-target="#main-content-area"
                 hx-swap="innerHTML"
                 class="bg-orange-50 hover:bg-orange-100 p-4 rounded-lg text-center transition-colors">

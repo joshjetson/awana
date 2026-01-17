@@ -50,7 +50,8 @@
                             </div>
                             <div class="flex space-x-2 mt-2">
                                 <button type="button"
-                                        hx-get="/renderView?viewType=verseCompletion&studentId=${student.id}"
+                                        hx-get="/universal/showView?studentId=${student.id}"
+                                        hx-vals='{"template": "books/verseCompletion", "data[selectedStudent]": "get:Student:studentId"}'
                                         hx-target="#main-content-area"
                                         hx-swap="innerHTML"
                                         class="inline-flex items-center justify-center px-3 py-2 text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl min-h-[44px] transition-colors">

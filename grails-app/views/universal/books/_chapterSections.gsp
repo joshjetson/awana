@@ -1,13 +1,14 @@
+<%-- Derive sections and completions from relationships --%>
+<g:set var="sections" value="${chapter?.chapterSections?.sort { it.sectionNumber } ?: []}"/>
+<g:set var="completions" value="${[:]}"/>
+<g:each in="${sections}" var="sec">
+    <g:set var="comp" value="${student ? awana.SectionVerseCompletion.findByStudentAndChapterSection(student, sec) : null}"/>
+    <g:if test="${comp}">
+        <% completions[sec.id] = comp %>
+    </g:if>
+</g:each>
+
 <g:if test="${student}">
-    <!-- DEBUG INFO -->
-    <div class="bg-red-100 p-4 mb-4">
-        <p><strong>DEBUG:</strong></p>
-        <p>Chapter ID: ${chapter?.id}</p>
-        <p>Chapter Name: ${chapter?.name}</p>
-        <p>Sections count: ${sections?.size()}</p>
-        <p>Chapter.chapterSections: ${chapter?.chapterSections?.size()}</p>
-        <p>Student: ${student?.firstName}</p>
-    </div>
     <!-- Student Progress Mode -->
     <div class="mb-6 p-4 bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl border border-blue-200">
         <!-- DEBUG: Remove this after testing -->
@@ -61,8 +62,10 @@
                     <button type="button"
                             class="completion-toggle ${completion?.studentCompleted ? 'bg-green-500 text-white border-green-500 shadow-lg' : 'bg-gray-100 text-gray-700 border-gray-300 hover:bg-gray-200'} 
                                    border-2 rounded-xl p-4 transition-all duration-300 transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-green-200"
-                            <g:if test="${completion}">hx-put="/api/universal/SectionVerseCompletion/${completion.id}?domainName=SectionVerseCompletion&viewType=chapterSections&refreshStudentId=${student?.id}&chapterId=${chapter?.id}&sectionId=${section?.id}"</g:if>
-                            <g:else>hx-post="/api/universal/SectionVerseCompletion?domainName=SectionVerseCompletion&viewType=chapterSections&refreshStudentId=${student?.id}&chapterId=${chapter?.id}&sectionId=${section?.id}"</g:else>
+                            <g:if test="${completion}">hx-put="/api/universal/SectionVerseCompletion/${completion.id}?domainName=SectionVerseCompletion&refreshStudentId=${student?.id}&chapterId=${chapter?.id}"
+                            hx-vals='{"template": "books/chapterSections", "data[chapter]": "get:Chapter:chapterId", "data[student]": "get:Student:refreshStudentId"}'</g:if>
+                            <g:else>hx-post="/api/universal/SectionVerseCompletion?domainName=SectionVerseCompletion&refreshStudentId=${student?.id}&chapterId=${chapter?.id}"
+                            hx-vals='{"template": "books/chapterSections", "data[chapter]": "get:Chapter:chapterId", "data[student]": "get:Student:refreshStudentId"}'</g:else>
                             hx-target="#modal-sections-content"
                             hx-swap="innerHTML"
                             hx-vals='{"student.id": "${student?.id}", "chapterSection.id": "${section?.id}", "studentCompleted": "${!completion?.studentCompleted}", "parentCompleted": "false", "reviewCompleted": "false", "silverSectionCompleted": "false", "goldSectionCompleted": "false", "chapterReview": "false"}'>
@@ -79,7 +82,8 @@
                     <button type="button"
                             class="completion-toggle ${completion?.parentCompleted ? 'bg-purple-500 text-white border-purple-500 shadow-lg' : 'bg-gray-100 text-gray-700 border-gray-300 hover:bg-gray-200'} 
                                    border-2 rounded-xl p-4 transition-all duration-300 transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-purple-200"
-                            hx-post="/api/universal/SectionVerseCompletion?domainName=SectionVerseCompletion&viewType=chapterSections&refreshStudentId=${student?.id}&chapterId=${chapter?.id}&sectionId=${section?.id}"
+                            hx-post="/api/universal/SectionVerseCompletion?domainName=SectionVerseCompletion&refreshStudentId=${student?.id}&chapterId=${chapter?.id}"
+                            hx-vals='{"template": "books/chapterSections", "data[chapter]": "get:Chapter:chapterId", "data[student]": "get:Student:refreshStudentId"}'
                             hx-target="#modal-sections-content"
                             hx-swap="innerHTML"
                             hx-vals='{"student.id": "${student?.id}", "chapterSection.id": "${section?.id}", "studentCompleted": "false", "parentCompleted": "${!completion?.parentCompleted}", "reviewCompleted": "false", "silverSectionCompleted": "false", "goldSectionCompleted": "false", "chapterReview": "false"}'>
@@ -96,7 +100,8 @@
                     <button type="button"
                             class="completion-toggle ${completion?.silverSectionCompleted ? 'bg-gray-500 text-white border-gray-500 shadow-lg' : 'bg-gray-100 text-gray-700 border-gray-300 hover:bg-gray-200'} 
                                    border-2 rounded-xl p-4 transition-all duration-300 transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-gray-200"
-                            hx-post="/api/universal/SectionVerseCompletion?domainName=SectionVerseCompletion&viewType=chapterSections&refreshStudentId=${student?.id}&chapterId=${chapter?.id}&sectionId=${section?.id}"
+                            hx-post="/api/universal/SectionVerseCompletion?domainName=SectionVerseCompletion&refreshStudentId=${student?.id}&chapterId=${chapter?.id}"
+                            hx-vals='{"template": "books/chapterSections", "data[chapter]": "get:Chapter:chapterId", "data[student]": "get:Student:refreshStudentId"}'
                             hx-target="#modal-sections-content"
                             hx-swap="innerHTML"
                             hx-vals='{"student.id": "${student?.id}", "chapterSection.id": "${section?.id}", "studentCompleted": "false", "parentCompleted": "false", "reviewCompleted": "false", "silverSectionCompleted": "${!completion?.silverSectionCompleted}", "goldSectionCompleted": "false", "chapterReview": "false"}'>
@@ -113,7 +118,8 @@
                     <button type="button"
                             class="completion-toggle ${completion?.goldSectionCompleted ? 'bg-yellow-500 text-white border-yellow-500 shadow-lg' : 'bg-gray-100 text-gray-700 border-gray-300 hover:bg-gray-200'} 
                                    border-2 rounded-xl p-4 transition-all duration-300 transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-yellow-200"
-                            hx-post="/api/universal/SectionVerseCompletion?domainName=SectionVerseCompletion&viewType=chapterSections&refreshStudentId=${student?.id}&chapterId=${chapter?.id}&sectionId=${section?.id}"
+                            hx-post="/api/universal/SectionVerseCompletion?domainName=SectionVerseCompletion&refreshStudentId=${student?.id}&chapterId=${chapter?.id}"
+                            hx-vals='{"template": "books/chapterSections", "data[chapter]": "get:Chapter:chapterId", "data[student]": "get:Student:refreshStudentId"}'
                             hx-target="#modal-sections-content"
                             hx-swap="innerHTML"
                             hx-vals='{"student.id": "${student?.id}", "chapterSection.id": "${section?.id}", "studentCompleted": "false", "parentCompleted": "false", "reviewCompleted": "false", "silverSectionCompleted": "false", "goldSectionCompleted": "${!completion?.goldSectionCompleted}", "chapterReview": "false"}'>
@@ -130,7 +136,8 @@
                     <button type="button"
                             class="completion-toggle ${completion?.chapterReview ? 'bg-red-500 text-white border-red-500 shadow-lg' : 'bg-gray-100 text-gray-700 border-gray-300 hover:bg-gray-200'} 
                                    border-2 rounded-xl p-4 transition-all duration-300 transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-red-200"
-                            hx-post="/api/universal/SectionVerseCompletion?domainName=SectionVerseCompletion&viewType=chapterSections&refreshStudentId=${student?.id}&chapterId=${chapter?.id}&sectionId=${section?.id}"
+                            hx-post="/api/universal/SectionVerseCompletion?domainName=SectionVerseCompletion&refreshStudentId=${student?.id}&chapterId=${chapter?.id}"
+                            hx-vals='{"template": "books/chapterSections", "data[chapter]": "get:Chapter:chapterId", "data[student]": "get:Student:refreshStudentId"}'
                             hx-target="#modal-sections-content"
                             hx-swap="innerHTML"
                             hx-vals='{"student.id": "${student?.id}", "chapterSection.id": "${section?.id}", "studentCompleted": "false", "parentCompleted": "false", "reviewCompleted": "false", "silverSectionCompleted": "false", "goldSectionCompleted": "false", "chapterReview": "${!completion?.chapterReview}"}'>

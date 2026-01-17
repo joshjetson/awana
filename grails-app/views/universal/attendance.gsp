@@ -26,8 +26,9 @@
 </content>
 
 <!-- Dynamic Attendance Content (loaded via HTMX) -->
-<div id="attendance-page-content" 
-     hx-get="/renderView?viewType=attendance" 
+<div id="attendance-page-content"
+     hx-get="/universal/showView"
+     hx-vals='{"template": "attendance/attendance", "data[calendar]": "service:getMostRecentCalendar", "data[clubs]": "list:Club", "data[totalStudents]": "count:Student"}'
      hx-trigger="load"
      hx-swap="innerHTML">
     <!-- Attendance content loads here via HTMX -->

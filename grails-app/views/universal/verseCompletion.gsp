@@ -26,8 +26,9 @@
 </content>
 
 <!-- Dynamic Verse Completion Content (loaded via HTMX) -->
-<div id="verse-completion-page-content" 
-     hx-get="/renderView?viewType=verseCompletion" 
+<div id="verse-completion-page-content"
+     hx-get="/universal/showView"
+     hx-vals='{"template": "books/verseCompletion", "data[selectedStudent]": "get:Student:studentId"}'
      hx-trigger="load"
      hx-swap="innerHTML">
     <!-- Verse completion content loads here via HTMX -->

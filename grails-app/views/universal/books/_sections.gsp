@@ -1,14 +1,20 @@
-<%-- 
+<%--
 Sections Template with Drawer Layout - Chapter Sections
-Loaded via: /renderView?viewType=sections&chapterId=123&studentId=456
+Loaded via: /universal/showView with data[chapter]=get:Chapter:chapterId, data[selectedStudent]=get:Student:studentId
 --%>
+
+<%-- Derive sections from chapter relationship --%>
+<g:set var="sections" value="${chapter?.chapterSections?.sort { it.sectionNumber } ?: []}"/>
+<g:set var="currentSection" value="${selectedSectionId ? sections.find { it.id.toString() == selectedSectionId.toString() } : (sections ? sections[0] : null)}"/>
+<g:set var="sectionCompletion" value="${selectedStudent && currentSection ? awana.SectionVerseCompletion.findByStudentAndChapterSection(selectedStudent, currentSection) : null}"/>
 
 <div class="min-h-screen bg-gray-50">
     <!-- Header -->
     <div class="bg-gradient-to-r from-purple-600 to-blue-600 text-white px-4 py-4">
         <div class="max-w-7xl mx-auto">
             <!-- Back Button -->
-            <button hx-get="/renderView?viewType=verseCompletion&studentId=${selectedStudent?.id}"
+            <button hx-get="/universal/showView?studentId=${selectedStudent?.id}"
+                    hx-vals='{"template": "books/verseCompletion", "data[selectedStudent]": "get:Student:studentId"}'
                     hx-target="#main-content-area"
                     hx-swap="innerHTML"
                     class="inline-flex items-center space-x-2 text-white hover:text-yellow-200 font-medium mb-3 transition-colors">
@@ -91,7 +97,8 @@ Loaded via: /renderView?viewType=sections&chapterId=123&studentId=456
 
                 <div class="flex-1 min-h-[60vh] md:min-h-0 overflow-y-auto">
                     <!-- Section Completion Form -->
-                    <form <g:if test="${sectionCompletion?.id}">hx-put="/api/universal/SectionVerseCompletion/${sectionCompletion.id}?domainName=SectionVerseCompletion&viewType=sections&refreshStudentId=${selectedStudent?.id}&chapterId=${chapter?.id}&sectionId=${sections[0]?.id}"</g:if><g:else>hx-post="/api/universal/SectionVerseCompletion?domainName=SectionVerseCompletion&viewType=sections&refreshStudentId=${selectedStudent?.id}&chapterId=${chapter?.id}&sectionId=${sections[0]?.id}"</g:else>
+                    <form <g:if test="${sectionCompletion?.id}">hx-put="/api/universal/SectionVerseCompletion/${sectionCompletion.id}?domainName=SectionVerseCompletion&refreshStudentId=${selectedStudent?.id}&chapterId=${chapter?.id}"</g:if><g:else>hx-post="/api/universal/SectionVerseCompletion?domainName=SectionVerseCompletion&refreshStudentId=${selectedStudent?.id}&chapterId=${chapter?.id}"</g:else>
+                          hx-vals='{"template": "books/sections", "data[chapter]": "get:Chapter:chapterId", "data[selectedStudent]": "get:Student:refreshStudentId"}'
                           hx-target="#main-content-area"
                           hx-swap="innerHTML"
                           hx-indicator="#save-indicator">
@@ -429,8 +436,13 @@ Loaded via: /renderView?viewType=sections&chapterId=123&studentId=456
     // Section navigation functionality
     function showSectionDetails(sectionId, sectionNumber, content, isFinalSection) {
         // Make HTMX call to reload the sections template with the specific sectionId
-        var url = '/renderView?viewType=sections&chapterId=${chapter?.id}&studentId=${selectedStudent?.id}&sectionId=' + sectionId;
-        htmx.ajax('GET', url, {
+        htmx.ajax('GET', '/universal/showView?chapterId=${chapter?.id}&studentId=${selectedStudent?.id}&sectionId=' + sectionId, {
+            values: {
+                template: 'books/sections',
+                'data[chapter]': 'get:Chapter:chapterId',
+                'data[selectedStudent]': 'get:Student:studentId',
+                'data[selectedSectionId]': 'param:sectionId'
+            },
             target: '#main-content-area',
             swap: 'innerHTML'
         });

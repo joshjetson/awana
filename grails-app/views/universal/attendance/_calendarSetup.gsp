@@ -1,6 +1,6 @@
-<%-- 
+<%--
 Calendar Setup Form Component
-Loaded via: /renderView?viewType=calendarSetup
+Loaded via: /universal/showView with template=attendance/calendarSetup, data[calendar]=service:getMostRecentCalendar
 --%>
 
 <div class="min-h-screen bg-gray-50 pb-20">
@@ -18,7 +18,8 @@ Loaded via: /renderView?viewType=calendarSetup
         
         <!-- Back Button -->
         <div class="bg-white rounded-xl shadow-lg p-4 mb-6">
-            <button hx-get="/renderView?viewType=attendance"
+            <button hx-get="/universal/showView"
+                    hx-vals='{"template": "attendance/attendance", "data[calendar]": "service:getMostRecentCalendar", "data[clubs]": "list:Club", "data[totalStudents]": "count:Student"}'
                     hx-target="#attendance-page-content"
                     hx-swap="innerHTML"
                     class="flex items-center space-x-2 text-blue-600 hover:text-blue-800 font-medium">
@@ -51,7 +52,8 @@ Loaded via: /renderView?viewType=calendarSetup
                 </div>
             </div>
 
-            <form <g:if test="${calendar}">hx-put="/api/universal/Calendar/${calendar.id}?domainName=Calendar&viewType=attendance"</g:if><g:else>hx-post="/api/universal/Calendar?domainName=Calendar&viewType=attendance"</g:else>
+            <form <g:if test="${calendar}">hx-put="/api/universal/Calendar/${calendar.id}?domainName=Calendar"</g:if><g:else>hx-post="/api/universal/Calendar?domainName=Calendar"</g:else>
+                  hx-vals='{"template": "attendance/attendance", "data[calendar]": "service:getMostRecentCalendar", "data[clubs]": "list:Club", "data[totalStudents]": "count:Student"}'
                   hx-target="#attendance-page-content"
                   hx-swap="innerHTML"
                   hx-indicator="#save-indicator"
@@ -176,7 +178,8 @@ Loaded via: /renderView?viewType=calendarSetup
                     
                     <div class="flex items-center space-x-3">
                         <button type="button"
-                                hx-get="/renderView?viewType=attendance"
+                                hx-get="/universal/showView"
+                                hx-vals='{"template": "attendance/attendance", "data[calendar]": "service:getMostRecentCalendar", "data[clubs]": "list:Club", "data[totalStudents]": "count:Student"}'
                                 hx-target="#attendance-page-content"
                                 hx-swap="innerHTML"
                                 class="px-6 py-3 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">

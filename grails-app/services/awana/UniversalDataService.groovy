@@ -114,6 +114,141 @@ class UniversalDataService {
     }
 
     /**
+     * Get the most recent Calendar (by ID descending)
+     * Used for calendar setup - always edit the most recent calendar
+     */
+    def getMostRecentCalendar() {
+        try {
+            return Calendar.list([sort: 'id', order: 'desc', max: 1])?.find()
+        } catch (Exception e) {
+            log.error("Error getting most recent Calendar: ${e.message}")
+            return null
+        }
+    }
+
+    /**
+     * Find by field OR get by ID - tries dynamic finder first, then get() as fallback
+     * @param domainClass - the domain to search
+     * @param field - the field to search by (e.g., "qrCode", "email")
+     * @param value - the value to search for (could be the field value OR an ID)
+     * @return The found instance or null
+     */
+    def findByOrGet(Class domainClass, String field, def value) {
+        try {
+            if (!domainClass || !value) {
+                return null
+            }
+
+            // Capitalize first letter for dynamic finder method name
+            def methodName = "findBy${field.capitalize()}"
+
+            // Try dynamic finder first
+            def result = domainClass."${methodName}"(value)
+            if (result) {
+                return result
+            }
+
+            // Fallback to get by ID
+            if (value.toString().isNumber()) {
+                return domainClass.get(value.toString().toLong())
+            }
+
+            return null
+        } catch (Exception e) {
+            log.error("Error in findByOrGet for ${domainClass?.simpleName}: ${e.message}")
+            return null
+        }
+    }
+
+    /**
+     * Generic filter for any domain class with criteria support
+     * @param domainClass - the domain to filter
+     * @param criteria - comma-separated field=value pairs (e.g., "present=true,status=active")
+     *                   Special values: "today" for date fields means current date
+     * @return List of matching domain instances
+     */
+    List filter(Class domainClass, String criteria) {
+        try {
+            if (!domainClass) {
+                log.error("Filter called with null domainClass")
+                return []
+            }
+
+            if (!criteria?.trim()) {
+                return list(domainClass)
+            }
+
+            def today = new Date().clearTime()
+            def tomorrow = today + 1
+            def weekAgo = today - 7
+
+            return domainClass.createCriteria().list {
+                criteria.split(',').each { criterion ->
+                    def parts = criterion.trim().split('=')
+                    if (parts.length == 2) {
+                        def field = parts[0].trim()
+                        def value = parts[1].trim()
+
+                        // Handle special values for dates
+                        if (value == 'today') {
+                            ge(field, today)
+                            lt(field, tomorrow)
+                        } else if (value == 'week') {
+                            ge(field, weekAgo)
+                            lt(field, tomorrow)
+                        } else if (value == 'true') {
+                            eq(field, true)
+                        } else if (value == 'false') {
+                            eq(field, false)
+                        } else if (value.isNumber()) {
+                            eq(field, value.toLong())
+                        } else {
+                            eq(field, value)
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.error("Error filtering ${domainClass?.simpleName}: ${e.message}")
+            return []
+        }
+    }
+
+    /**
+     * Generic search across any domain class
+     * @param domainClass - the domain to search
+     * @param fields - comma-separated field names to search (e.g., "name" or "firstName,lastName")
+     * @param searchTerm - the search term
+     * @return List of matching domain instances, or all if no search term
+     */
+    List search(Class domainClass, String fields, String searchTerm) {
+        try {
+            if (!domainClass) {
+                log.error("Search called with null domainClass")
+                return []
+            }
+
+            if (!searchTerm?.trim()) {
+                return list(domainClass)
+            }
+
+            def fieldList = fields.split(',')*.trim()
+
+            // Use GORM criteria builder instead of raw HQL for better compatibility
+            return domainClass.createCriteria().list {
+                or {
+                    fieldList.each { field ->
+                        ilike(field, "%${searchTerm}%")
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.error("Error searching ${domainClass?.simpleName}: ${e.message}")
+            return []
+        }
+    }
+
+    /**
      * Save new instance - completely agnostic
      */
     def save(Class domainClass, Map params) {

@@ -122,16 +122,20 @@ function scanQRCode() {
     loadFamily(qrCode);
 }
 
-// Load family via HTMX
+// Load family via HTMX (declarative pattern)
 function loadFamily(qrCode) {
     // Clear previous results
     document.getElementById('family-checkin-area').innerHTML = '';
 
-    // Use HTMX to load family check-in via universal renderView
-    htmx.ajax('GET', '/renderView', {
+    // Use declarative showView pattern
+    htmx.ajax('GET', '/universal/showView', {
         values: {
-            viewType: 'checkInFamily',
-            qrCode: qrCode
+            template: 'checkin/familyCheckIn',
+            qrCode: qrCode,
+            'data[household]': 'findByOrGet:Household:qrCode:qrCode',
+            'data[todaysAttendances]': 'filter:Attendance:attendanceDate=today',
+            'data[calendar]': 'service:getMostRecentCalendar',
+            'data[today]': 'date:today'
         },
         target: '#family-checkin-area',
         swap: 'innerHTML'
