@@ -78,6 +78,14 @@ class CalendarService {
         def club = clubId ? universalDataService.getById(Club, clubId) : null
         def sdf = new SimpleDateFormat("yyyy-MM-dd")
 
+        // OPTIMIZATION: Pre-fetch all data in single queries instead of N+1
+        def totalStudents = universalDataService.count(Student)
+        def allAttendances = Attendance.createCriteria().list {
+            between('attendanceDate', calendar.startDate, calendar.endDate)
+        }
+        // Group attendances by date for O(1) lookup
+        def attendancesByDate = allAttendances.groupBy { sdf.format(it.attendanceDate) }
+
         def cal = java.util.Calendar.getInstance()
         cal.setTime(startDate)
 
@@ -88,7 +96,9 @@ class CalendarService {
 
                 // Only include dates within the calendar season
                 if (meetingDate >= calendar.startDate && meetingDate <= calendar.endDate) {
-                    def eventData = buildEventData(calendar, meetingDate, sdf, student, club)
+                    def dateKey = sdf.format(meetingDate)
+                    def dateAttendances = attendancesByDate[dateKey] ?: []
+                    def eventData = buildEventData(calendar, meetingDate, sdf, student, club, totalStudents, dateAttendances)
                     events << eventData
                 }
             }
@@ -100,8 +110,9 @@ class CalendarService {
 
     /**
      * Build event data for a specific meeting date
+     * Uses pre-fetched data to avoid N+1 queries
      */
-    private Map buildEventData(Calendar calendar, Date meetingDate, SimpleDateFormat sdf, Student student, Club club) {
+    private Map buildEventData(Calendar calendar, Date meetingDate, SimpleDateFormat sdf, Student student, Club club, int totalStudents, List dateAttendances) {
         def eventTitle = "Awana"
         if (calendar.timeRangeDisplay) {
             eventTitle += " (${calendar.timeRangeDisplay})"
@@ -114,22 +125,21 @@ class CalendarService {
 
         if (student) {
             // STUDENT FILTER: Show boolean colors (green/red/gray) for individual student
-            buildStudentEventData(eventData, student, meetingDate, sdf)
+            buildStudentEventData(eventData, student, dateAttendances)
         } else if (club) {
             // CLUB FILTER: Calculate percentage for specific club
-            buildClubEventData(eventData, eventTitle, club, meetingDate)
+            buildClubEventData(eventData, eventTitle, club, dateAttendances)
         } else {
             // DEFAULT: Calculate percentage for all students
-            buildDefaultEventData(eventData, eventTitle, meetingDate)
+            buildDefaultEventData(eventData, eventTitle, totalStudents, dateAttendances)
         }
 
         return eventData
     }
 
-    private void buildStudentEventData(Map eventData, Student student, Date meetingDate, SimpleDateFormat sdf) {
-        def attendance = student.attendances?.find { att ->
-            att.attendanceDate && sdf.format(att.attendanceDate) == sdf.format(meetingDate)
-        }
+    private void buildStudentEventData(Map eventData, Student student, List dateAttendances) {
+        // Find this student's attendance in the pre-fetched list
+        def attendance = dateAttendances.find { it.student?.id == student.id }
 
         if (attendance) {
             eventData.title = attendance.present ?
@@ -146,26 +156,23 @@ class CalendarService {
         }
     }
 
-    private void buildClubEventData(Map eventData, String eventTitle, Club club, Date meetingDate) {
-        def clubStudents = club.students?.toList() ?: []
-        def clubAttendances = Attendance.withCriteria {
-            eq('attendanceDate', meetingDate)
-            'in'('student', clubStudents)
-        }
+    private void buildClubEventData(Map eventData, String eventTitle, Club club, List dateAttendances) {
+        def clubStudentIds = club.students?.collect { it.id } ?: []
+        // Filter pre-fetched attendances for this club's students
+        def clubAttendances = dateAttendances.findAll { clubStudentIds.contains(it.student?.id) }
         def presentCount = clubAttendances.count { it.present }
 
-        def attendanceRate = clubStudents.size() > 0 ?
-            (presentCount / clubStudents.size()) * 100 : 0
+        def attendanceRate = clubStudentIds.size() > 0 ?
+            (presentCount / clubStudentIds.size()) * 100 : 0
 
         eventData.title = "${eventTitle} - ${club.name} ${Math.round(attendanceRate)}%"
         eventData.attendanceRate = attendanceRate
         eventData.className = getAttendanceClassName(attendanceRate)
     }
 
-    private void buildDefaultEventData(Map eventData, String eventTitle, Date meetingDate) {
-        def totalStudents = universalDataService.count(Student)
-        def dayAttendances = Attendance.findAllByAttendanceDate(meetingDate)
-        def presentCount = dayAttendances.count { it.present }
+    private void buildDefaultEventData(Map eventData, String eventTitle, int totalStudents, List dateAttendances) {
+        // Use pre-fetched data - no additional queries
+        def presentCount = dateAttendances.count { it.present }
 
         def attendanceRate = totalStudents > 0 ?
             (presentCount / totalStudents) * 100 : 0
