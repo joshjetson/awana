@@ -15,6 +15,7 @@ import java.time.temporal.ChronoUnit
 class UniversalController {
 
     UniversalDataService universalDataService
+    CalendarService calendarService
     GrailsApplication grailsApplication
     SpringSecurityService springSecurityService
 
@@ -73,240 +74,6 @@ class UniversalController {
         
         return processedParams
     }
-
-    /**
-     * Dynamic view rendering map using closures
-     * Frontend can specify viewType and context to render specific views
-     */
-    private def viewRenderMap = [
-        'calendarEvents': { params ->
-            // Parse date strings from FullCalendar
-            def startDate = parseDate(params.start)
-            def endDate = parseDate(params.end)
-            Long studentId = params.long('studentId') // Check if filtering by specific student
-            Long clubId = params.long('clubId') // Check if filtering by specific club
-            
-            if (!startDate || !endDate) {
-                use(TimeCategory) {
-                    startDate = startDate ?: (new Date() - 30.days)
-                    endDate = endDate ?: (new Date() + 30.days)
-                }
-            }
-            
-            def events = []
-            
-            // Get the most recent Calendar object
-            def calendar = Calendar.list([sort: 'id', order: 'desc'])?.find()
-            
-            if (calendar) {
-                // Map day names to Calendar constants
-                def dayMap = [
-                    'Sunday': java.util.Calendar.SUNDAY,
-                    'Monday': java.util.Calendar.MONDAY,
-                    'Tuesday': java.util.Calendar.TUESDAY,
-                    'Wednesday': java.util.Calendar.WEDNESDAY,
-                    'Thursday': java.util.Calendar.THURSDAY,
-                    'Friday': java.util.Calendar.FRIDAY,
-                    'Saturday': java.util.Calendar.SATURDAY
-                ]
-                
-                def meetingDay = dayMap[calendar.dayOfWeek]
-                if (meetingDay) {
-                    def cal = java.util.Calendar.getInstance()
-                    cal.setTime(startDate)
-                    
-                    // Get student or club for filtering if provided
-                    def student = studentId ? universalDataService.getById(Student, studentId) : null
-                    def club = clubId ? universalDataService.getById(Club, clubId) : null
-                    
-                    // Loop until we go past the end date to ensure we don't miss the last meeting
-                    while (cal.getTime() <= endDate) {
-                        if (cal.get(java.util.Calendar.DAY_OF_WEEK) == meetingDay) {
-                            def meetingDate = new Date(cal.getTimeInMillis())
-                            
-                            // Only include dates within the calendar season
-                            if (meetingDate >= calendar.startDate && meetingDate <= calendar.endDate) {
-                                def eventTitle = "Awana"
-                                if (calendar.timeRangeDisplay) {
-                                    eventTitle += " (${calendar.timeRangeDisplay})"
-                                }
-                                
-                                def sdf = new SimpleDateFormat("yyyy-MM-dd")
-                                def eventData = [
-                                    start: sdf.format(meetingDate),
-                                    type: "meeting"
-                                ]
-                                
-                                if (student) {
-                                    // STUDENT FILTER: Show boolean colors (green/red/gray) for individual student
-                                    def attendance = student.attendances?.find { att ->
-                                        att.attendanceDate && 
-                                        sdf.format(att.attendanceDate) == sdf.format(meetingDate)
-                                    }
-                                    
-                                    if (attendance) {
-                                        // Student has an attendance record - show if present or absent
-                                        eventData.title = attendance.present ? 
-                                            "${student.firstName} - Present" : 
-                                            "${student.firstName} - Absent"
-                                        eventData.className = attendance.present ? 
-                                            "awana-event-high" : 
-                                            "awana-event-low"
-                                        eventData.present = attendance.present
-                                    } else {
-                                        // No attendance record for this date
-                                        eventData.title = "${student.firstName} - No Record"
-                                        eventData.className = "awana-event-scheduled"
-                                        eventData.present = null
-                                    }
-                                } else if (club) {
-                                    // CLUB FILTER: Calculate percentage for specific club on this specific meeting
-                                    def clubStudents = club.students?.toList() ?: []
-                                    def clubAttendances = Attendance.withCriteria {
-                                        eq('attendanceDate', meetingDate)
-                                        'in'('student', clubStudents)
-                                    }
-                                    def presentCount = clubAttendances.count { it.present }
-                                    
-                                    def attendanceRate = 0
-                                    if (clubStudents.size() > 0) {
-                                        attendanceRate = (presentCount / clubStudents.size()) * 100
-                                    }
-                                    
-                                    eventData.title = "${eventTitle} - ${club.name} ${Math.round(attendanceRate)}%"
-                                    eventData.attendanceRate = attendanceRate
-                                    eventData.className = attendanceRate >= 90 ? "awana-event-high" : 
-                                                        attendanceRate >= 70 ? "awana-event-medium" : 
-                                                        attendanceRate > 0 ? "awana-event-low" : "awana-event-scheduled"
-                                } else {
-                                    // DEFAULT: Calculate percentage for this specific meeting
-                                    // Get total students and attendances for this specific date
-                                    def totalStudents = universalDataService.count(Student)
-                                    def dayAttendances = Attendance.findAllByAttendanceDate(meetingDate)
-                                    def presentCount = dayAttendances.count { it.present }
-                                    
-                                    def attendanceRate = 0
-                                    if (totalStudents > 0) {
-                                        attendanceRate = (presentCount / totalStudents) * 100
-                                    }
-                                    
-                                    eventData.title = "${eventTitle} ${Math.round(attendanceRate)}%"
-                                    eventData.attendanceRate = attendanceRate
-                                    eventData.className = attendanceRate >= 90 ? "awana-event-high" : 
-                                                        attendanceRate >= 70 ? "awana-event-medium" : 
-                                                        attendanceRate > 0 ? "awana-event-low" : "awana-event-scheduled"
-                                }
-                                
-                                events << eventData
-                            }
-                        }
-                        cal.add(java.util.Calendar.DAY_OF_MONTH, 1)
-                    }
-                }
-            }
-            
-            response.contentType = 'application/json'
-            render([events: events] as JSON)
-            return null // Don't render template
-        },
-        // NOTE: 'updateSidebarStats' is a JSON endpoint (returns clubAttendanceRates as JSON) - not converted to declarative pattern
-        'updateSidebarStats': { params ->
-            // Calculate sidebar stats - for monthly view, use actual month, not calendar display range
-            def viewStartDate = parseDate(params.start)
-            def viewEndDate = parseDate(params.end)
-            
-            // Determine if this is a monthly view by checking if date range spans more than 35 days
-            def daysBetween = (viewEndDate.time - viewStartDate.time) / (1000 * 60 * 60 * 24)
-            
-            def startDate, endDate
-            if (daysBetween > 35) {
-                // This is likely a monthly view - use the actual month from the middle date
-                def middleTime = (viewStartDate.time + viewEndDate.time) / 2
-                def middleDate = new Date(middleTime as long)
-                def cal = java.util.Calendar.getInstance()
-                cal.setTime(middleDate)
-                
-                // Set to first day of this month
-                cal.set(java.util.Calendar.DAY_OF_MONTH, 1)
-                cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
-                cal.set(java.util.Calendar.MINUTE, 0)
-                cal.set(java.util.Calendar.SECOND, 0)
-                cal.set(java.util.Calendar.MILLISECOND, 0)
-                startDate = cal.getTime()
-                
-                // Set to last day of this month  
-                cal.set(java.util.Calendar.DAY_OF_MONTH, cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH))
-                cal.set(java.util.Calendar.HOUR_OF_DAY, 23)
-                cal.set(java.util.Calendar.MINUTE, 59)
-                cal.set(java.util.Calendar.SECOND, 59)
-                endDate = cal.getTime()
-            } else {
-                // Weekly or daily view - use the exact date range
-                startDate = viewStartDate
-                endDate = viewEndDate
-            }
-            
-            def clubs = universalDataService.list(Club)
-            def calendar = Calendar.list([sort: 'id', order: 'desc'])?.find()
-            def clubAttendanceRates = [:]
-            
-
-            if (calendar) {
-                def dayMap = [
-                    'Sunday': java.util.Calendar.SUNDAY,
-                    'Monday': java.util.Calendar.MONDAY,
-                    'Tuesday': java.util.Calendar.TUESDAY,
-                    'Wednesday': java.util.Calendar.WEDNESDAY,
-                    'Thursday': java.util.Calendar.THURSDAY,
-                    'Friday': java.util.Calendar.FRIDAY,
-                    'Saturday': java.util.Calendar.SATURDAY
-                ]
-                def meetingDay = dayMap[calendar.dayOfWeek]
-                
-                clubs.each { club ->
-                    def clubStudents = club.students?.toList() ?: []
-                    if (clubStudents.size() > 0 && meetingDay) {
-                        // Count meetings in current view period
-                        def viewMeetingDates = []
-                        def tempCal = java.util.Calendar.getInstance()
-                        tempCal.setTime(startDate)
-                        while (tempCal.getTime() <= endDate) {
-                            if (tempCal.get(java.util.Calendar.DAY_OF_WEEK) == meetingDay) {
-                                def tempMeetingDate = new Date(tempCal.getTimeInMillis())
-                                if (tempMeetingDate >= calendar.startDate && tempMeetingDate <= calendar.endDate) {
-                                    viewMeetingDates.add(tempMeetingDate)
-                                }
-                            }
-                            tempCal.add(java.util.Calendar.DAY_OF_MONTH, 1)
-                        }
-                        
-                        // Calculate attendance rate using the exact formula: totalPresentCount / (enrolled × meetings) × 100
-                        def totalPresentCount = 0
-                        viewMeetingDates.each { meetingDate ->
-                            def clubAttendances = Attendance.withCriteria {
-                                eq('attendanceDate', meetingDate)
-                                'in'('student', clubStudents)
-                            }
-                            totalPresentCount += clubAttendances.count { it.present }
-                        }
-                        
-                        def totalPossibleAttendances = viewMeetingDates.size() * clubStudents.size()
-                        def rate = totalPossibleAttendances > 0 ? 
-                            Math.round((totalPresentCount / totalPossibleAttendances) * 100) : 0
-                        
-
-                        clubAttendanceRates[club.id] = rate
-                    } else {
-                        clubAttendanceRates[club.id] = 0
-                    }
-                }
-            }
-            
-            response.contentType = 'application/json'
-            render(clubAttendanceRates as JSON)
-            return null
-        },
-    ]
 
     /**
      * GET /
@@ -379,7 +146,7 @@ class UniversalController {
      */
     def attendance() {
         // This just renders the attendance.gsp page skeleton
-        // The actual content is loaded via /renderView?viewType=attendance
+        // The actual content is loaded via /universal/showView with declarative data instructions
         [:]
     }
 
@@ -421,10 +188,56 @@ class UniversalController {
      */
     def verseCompletion() {
         // This just renders the verseCompletion.gsp page skeleton
-        // The actual content is loaded via /renderView?viewType=verseCompletion
+        // The actual content is loaded via /universal/showView with declarative data instructions
         [:]
     }
 
+    // ==========================================================
+    // CALENDAR API ENDPOINTS (JSON)
+    // ==========================================================
+
+    /**
+     * GET /universal/calendarEvents
+     * Returns calendar events for FullCalendar display
+     * Supports filtering by student or club
+     */
+    def calendarEvents() {
+        def startDate = parseDate(params.start)
+        def endDate = parseDate(params.end)
+
+        if (!startDate || !endDate) {
+            use(groovy.time.TimeCategory) {
+                startDate = startDate ?: (new Date() - 30.days)
+                endDate = endDate ?: (new Date() + 30.days)
+            }
+        }
+
+        def events = calendarService.getCalendarEvents(
+            startDate,
+            endDate,
+            params.long('studentId'),
+            params.long('clubId')
+        )
+
+        render contentType: 'application/json', text: [events: events] as JSON
+    }
+
+    /**
+     * GET /universal/sidebarStats
+     * Returns club attendance rates for sidebar display
+     */
+    def sidebarStats() {
+        def startDate = parseDate(params.start)
+        def endDate = parseDate(params.end)
+
+        if (!startDate || !endDate) {
+            render contentType: 'application/json', text: [:] as JSON
+            return
+        }
+
+        def rates = calendarService.getClubAttendanceRates(startDate, endDate)
+        render contentType: 'application/json', text: rates as JSON
+    }
 
     /**
      * GET /universal/{domainName}
@@ -566,16 +379,7 @@ class UniversalController {
                         render template: templatePath, model: model
                         return
                     }
-                    // OLD PATTERN: viewType + viewRenderMap (deprecated)
-                    if (viewType && viewRenderMap.containsKey(viewType)) {
-                        def viewClosure = viewRenderMap[viewType]
-                        def view = viewClosure(params)
-                        response.setHeader('HX-Trigger', 'showSuccessToast')
-                        response.setHeader('HX-Trigger-Data', '{"message": "' + domainName + ' created successfully"}')
-                        render template: view.template, model: view.model
-                        return
-                    }
-                    // fallback if no view requested
+                    // Fallback if no template requested
                     render status: 201, text: "Created successfully"
                     return
                 } else if (isJsonRequest()) {
@@ -652,16 +456,7 @@ class UniversalController {
                         render template: templatePath, model: model
                         return
                     }
-                    // OLD PATTERN: viewType + viewRenderMap (deprecated)
-                    if (viewType && viewRenderMap.containsKey(viewType)) {
-                        def viewClosure = viewRenderMap[viewType]
-                        def view = viewClosure(params)
-                        response.setHeader('HX-Trigger', 'showSuccessToast')
-                        response.setHeader('HX-Trigger-Data', '{"message": "' + domainName + ' updated successfully"}')
-                        render template: view.template, model: view.model
-                        return
-                    }
-                    // fallback if no view requested
+                    // Fallback if no template requested
                     render status: 200, text: "Success"
                     return
                 } else if (isJsonRequest()) {
@@ -753,46 +548,6 @@ class UniversalController {
         } catch (Exception e) {
             log.error("Error counting ${domainName}: ${e.message}")
             render status: 500, text: "Error counting ${domainName}"
-        }
-    }
-
-    /**
-     * POST /universal/renderView
-     * Dynamic view rendering based on frontend instructions
-     * @deprecated Use showView() with declarative data instructions instead
-     */
-    def renderView() {
-        println "=== [OLD PATTERN] renderView() called with viewType: ${params.viewType} ==="
-        String viewType = params.viewType
-        String context = params.context
-
-        if (!viewType) {
-            render status: 400, text: "viewType parameter is required"
-            return
-        }
-
-        try {
-            def viewClosure = viewRenderMap[viewType]
-            if (viewClosure) {
-                def result = viewClosure(params)
-
-                // If closure returns null, it handled its own rendering
-                if (result == null) {
-                    return
-                }
-
-                if (isJsonRequest()) {
-                    render result.model as JSON
-                } else {
-                    // Always render template for SPA approach
-                    render template: result.template, model: result.model
-                }
-            } else {
-                render status: 404, text: "Unknown view type: ${viewType}"
-            }
-        } catch (Exception e) {
-            log.error("Error rendering view ${viewType}: ${e.message}", e)
-            render status: 500, text: "Error rendering view"
         }
     }
 

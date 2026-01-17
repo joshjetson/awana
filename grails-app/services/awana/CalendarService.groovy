@@ -1,0 +1,278 @@
+package awana
+
+import grails.gorm.transactions.Transactional
+import java.text.SimpleDateFormat
+
+@Transactional(readOnly = true)
+class CalendarService {
+
+    UniversalDataService universalDataService
+
+    private static final Map<String, Integer> DAY_MAP = [
+        'Sunday': java.util.Calendar.SUNDAY,
+        'Monday': java.util.Calendar.MONDAY,
+        'Tuesday': java.util.Calendar.TUESDAY,
+        'Wednesday': java.util.Calendar.WEDNESDAY,
+        'Thursday': java.util.Calendar.THURSDAY,
+        'Friday': java.util.Calendar.FRIDAY,
+        'Saturday': java.util.Calendar.SATURDAY
+    ]
+
+    /**
+     * Get the most recent Calendar (Awana season)
+     */
+    Calendar getMostRecentCalendar() {
+        Calendar.list([sort: 'id', order: 'desc'])?.find()
+    }
+
+    /**
+     * Get calendar events for FullCalendar display
+     * Calculates attendance rates for each meeting date
+     *
+     * @param startDate Start of date range
+     * @param endDate End of date range
+     * @param studentId Optional - filter for specific student
+     * @param clubId Optional - filter for specific club
+     * @return List of event maps for FullCalendar
+     */
+    List<Map> getCalendarEvents(Date startDate, Date endDate, Long studentId = null, Long clubId = null) {
+        def events = []
+        def calendar = getMostRecentCalendar()
+
+        if (!calendar) {
+            return events
+        }
+
+        def meetingDay = DAY_MAP[calendar.dayOfWeek]
+        if (!meetingDay) {
+            return events
+        }
+
+        // Get student or club for filtering if provided
+        def student = studentId ? universalDataService.getById(Student, studentId) : null
+        def club = clubId ? universalDataService.getById(Club, clubId) : null
+        def sdf = new SimpleDateFormat("yyyy-MM-dd")
+
+        def cal = java.util.Calendar.getInstance()
+        cal.setTime(startDate)
+
+        // Loop through date range finding meeting days
+        while (cal.getTime() <= endDate) {
+            if (cal.get(java.util.Calendar.DAY_OF_WEEK) == meetingDay) {
+                def meetingDate = new Date(cal.getTimeInMillis())
+
+                // Only include dates within the calendar season
+                if (meetingDate >= calendar.startDate && meetingDate <= calendar.endDate) {
+                    def eventData = buildEventData(calendar, meetingDate, sdf, student, club)
+                    events << eventData
+                }
+            }
+            cal.add(java.util.Calendar.DAY_OF_MONTH, 1)
+        }
+
+        return events
+    }
+
+    /**
+     * Build event data for a specific meeting date
+     */
+    private Map buildEventData(Calendar calendar, Date meetingDate, SimpleDateFormat sdf, Student student, Club club) {
+        def eventTitle = "Awana"
+        if (calendar.timeRangeDisplay) {
+            eventTitle += " (${calendar.timeRangeDisplay})"
+        }
+
+        def eventData = [
+            start: sdf.format(meetingDate),
+            type: "meeting"
+        ]
+
+        if (student) {
+            // STUDENT FILTER: Show boolean colors (green/red/gray) for individual student
+            buildStudentEventData(eventData, student, meetingDate, sdf)
+        } else if (club) {
+            // CLUB FILTER: Calculate percentage for specific club
+            buildClubEventData(eventData, eventTitle, club, meetingDate)
+        } else {
+            // DEFAULT: Calculate percentage for all students
+            buildDefaultEventData(eventData, eventTitle, meetingDate)
+        }
+
+        return eventData
+    }
+
+    private void buildStudentEventData(Map eventData, Student student, Date meetingDate, SimpleDateFormat sdf) {
+        def attendance = student.attendances?.find { att ->
+            att.attendanceDate && sdf.format(att.attendanceDate) == sdf.format(meetingDate)
+        }
+
+        if (attendance) {
+            eventData.title = attendance.present ?
+                "${student.firstName} - Present" :
+                "${student.firstName} - Absent"
+            eventData.className = attendance.present ?
+                "awana-event-high" :
+                "awana-event-low"
+            eventData.present = attendance.present
+        } else {
+            eventData.title = "${student.firstName} - No Record"
+            eventData.className = "awana-event-scheduled"
+            eventData.present = null
+        }
+    }
+
+    private void buildClubEventData(Map eventData, String eventTitle, Club club, Date meetingDate) {
+        def clubStudents = club.students?.toList() ?: []
+        def clubAttendances = Attendance.withCriteria {
+            eq('attendanceDate', meetingDate)
+            'in'('student', clubStudents)
+        }
+        def presentCount = clubAttendances.count { it.present }
+
+        def attendanceRate = clubStudents.size() > 0 ?
+            (presentCount / clubStudents.size()) * 100 : 0
+
+        eventData.title = "${eventTitle} - ${club.name} ${Math.round(attendanceRate)}%"
+        eventData.attendanceRate = attendanceRate
+        eventData.className = getAttendanceClassName(attendanceRate)
+    }
+
+    private void buildDefaultEventData(Map eventData, String eventTitle, Date meetingDate) {
+        def totalStudents = universalDataService.count(Student)
+        def dayAttendances = Attendance.findAllByAttendanceDate(meetingDate)
+        def presentCount = dayAttendances.count { it.present }
+
+        def attendanceRate = totalStudents > 0 ?
+            (presentCount / totalStudents) * 100 : 0
+
+        eventData.title = "${eventTitle} ${Math.round(attendanceRate)}%"
+        eventData.attendanceRate = attendanceRate
+        eventData.className = getAttendanceClassName(attendanceRate)
+    }
+
+    private String getAttendanceClassName(Number attendanceRate) {
+        if (attendanceRate >= 90) return "awana-event-high"
+        if (attendanceRate >= 70) return "awana-event-medium"
+        if (attendanceRate > 0) return "awana-event-low"
+        return "awana-event-scheduled"
+    }
+
+    /**
+     * Get club attendance rates for sidebar display
+     *
+     * @param viewStartDate Start of view date range (from FullCalendar)
+     * @param viewEndDate End of view date range (from FullCalendar)
+     * @return Map of club ID to attendance rate percentage
+     */
+    Map<Long, Integer> getClubAttendanceRates(Date viewStartDate, Date viewEndDate) {
+        def clubAttendanceRates = [:]
+        def calendar = getMostRecentCalendar()
+
+        if (!calendar) {
+            return clubAttendanceRates
+        }
+
+        // Determine actual date range (handle monthly view padding)
+        def (startDate, endDate) = normalizeViewDateRange(viewStartDate, viewEndDate)
+
+        def meetingDay = DAY_MAP[calendar.dayOfWeek]
+        if (!meetingDay) {
+            return clubAttendanceRates
+        }
+
+        // Get meeting dates in range
+        def meetingDates = getMeetingDatesInRange(startDate, endDate, meetingDay, calendar)
+
+        // Calculate rate for each club
+        def clubs = universalDataService.list(Club)
+        clubs.each { club ->
+            def rate = calculateClubAttendanceRate(club, meetingDates)
+            clubAttendanceRates[club.id] = rate
+        }
+
+        return clubAttendanceRates
+    }
+
+    /**
+     * Normalize view date range for monthly views
+     * FullCalendar's monthly view includes padding days from adjacent months
+     */
+    private List normalizeViewDateRange(Date viewStartDate, Date viewEndDate) {
+        def daysBetween = (viewEndDate.time - viewStartDate.time) / (1000 * 60 * 60 * 24)
+
+        if (daysBetween > 35) {
+            // Monthly view - use the actual month from the middle date
+            def middleTime = (viewStartDate.time + viewEndDate.time) / 2
+            def middleDate = new Date(middleTime as long)
+            def cal = java.util.Calendar.getInstance()
+            cal.setTime(middleDate)
+
+            // First day of month
+            cal.set(java.util.Calendar.DAY_OF_MONTH, 1)
+            cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
+            cal.set(java.util.Calendar.MINUTE, 0)
+            cal.set(java.util.Calendar.SECOND, 0)
+            cal.set(java.util.Calendar.MILLISECOND, 0)
+            def startDate = cal.getTime()
+
+            // Last day of month
+            cal.set(java.util.Calendar.DAY_OF_MONTH, cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH))
+            cal.set(java.util.Calendar.HOUR_OF_DAY, 23)
+            cal.set(java.util.Calendar.MINUTE, 59)
+            cal.set(java.util.Calendar.SECOND, 59)
+            def endDate = cal.getTime()
+
+            return [startDate, endDate]
+        }
+
+        // Weekly or daily view - use exact range
+        return [viewStartDate, viewEndDate]
+    }
+
+    /**
+     * Get all meeting dates within a range that fall on the meeting day
+     */
+    private List<Date> getMeetingDatesInRange(Date startDate, Date endDate, int meetingDay, Calendar calendar) {
+        def meetingDates = []
+        def cal = java.util.Calendar.getInstance()
+        cal.setTime(startDate)
+
+        while (cal.getTime() <= endDate) {
+            if (cal.get(java.util.Calendar.DAY_OF_WEEK) == meetingDay) {
+                def meetingDate = new Date(cal.getTimeInMillis())
+                // Only include dates within the calendar season
+                if (meetingDate >= calendar.startDate && meetingDate <= calendar.endDate) {
+                    meetingDates.add(meetingDate)
+                }
+            }
+            cal.add(java.util.Calendar.DAY_OF_MONTH, 1)
+        }
+
+        return meetingDates
+    }
+
+    /**
+     * Calculate attendance rate for a club across multiple meeting dates
+     * Formula: totalPresentCount / (enrolled × meetings) × 100
+     */
+    private int calculateClubAttendanceRate(Club club, List<Date> meetingDates) {
+        def clubStudents = club.students?.toList() ?: []
+
+        if (clubStudents.isEmpty() || meetingDates.isEmpty()) {
+            return 0
+        }
+
+        def totalPresentCount = 0
+        meetingDates.each { meetingDate ->
+            def clubAttendances = Attendance.withCriteria {
+                eq('attendanceDate', meetingDate)
+                'in'('student', clubStudents)
+            }
+            totalPresentCount += clubAttendances.count { it.present }
+        }
+
+        def totalPossibleAttendances = meetingDates.size() * clubStudents.size()
+        return totalPossibleAttendances > 0 ?
+            Math.round((totalPresentCount / totalPossibleAttendances) * 100) : 0
+    }
+}

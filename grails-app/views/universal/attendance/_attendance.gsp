@@ -277,10 +277,10 @@ Loaded via: /universal/showView with data[calendar]=service:getMostRecentCalenda
             </g:if>
             </g:if>
 
-            // Event sources - load from HTMX endpoints
+            // Event sources - load from calendar API
             events: function(info, successCallback, failureCallback) {
                 console.log('FullCalendar requesting events for:', info.startStr, 'to', info.endStr);
-                let url = '/renderView?viewType=calendarEvents&start=' + info.startStr + '&end=' + info.endStr;
+                let url = '/universal/calendarEvents?start=' + info.startStr + '&end=' + info.endStr;
                 
                 // Add student filter if active
                 if (window.currentStudentFilter) {
@@ -612,9 +612,9 @@ Loaded via: /universal/showView with data[calendar]=service:getMostRecentCalenda
     // Update sidebar stats based on current calendar view period
     function updateSidebarStats(dateInfo) {
         console.log('Updating sidebar stats for period:', dateInfo.startStr, 'to', dateInfo.endStr);
-        
-        // Call the new endpoint with current view dates
-        fetch('/renderView?viewType=updateSidebarStats&start=' + dateInfo.startStr + '&end=' + dateInfo.endStr)
+
+        // Call the calendar API endpoint with current view dates
+        fetch('/universal/sidebarStats?start=' + dateInfo.startStr + '&end=' + dateInfo.endStr)
             .then(response => response.json())
             .then(clubRates => {
                 console.log('Received sidebar stats:', clubRates);

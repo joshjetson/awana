@@ -212,9 +212,12 @@
 <script>
 // SPA functionality
 function showStudentSearch() {
-    // Load student search view
-    htmx.ajax('GET', '/renderView', {
-        values: { viewType: 'studentSearch' },
+    // Load student search view using declarative pattern
+    htmx.ajax('GET', '/universal/showView', {
+        values: {
+            template: 'students/studentSearch',
+            'data[students]': 'list:Student'
+        },
         target: '#dynamic-content',
         swap: 'innerHTML'
     }).then(() => {

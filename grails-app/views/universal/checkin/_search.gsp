@@ -1,7 +1,7 @@
 <%--
 Generic Search Results Template
 Displays household search results for family check-in
-Loaded via: /renderView?viewType=search
+Loaded via: /universal/showView with data[households]=search:Household:name:familySearch
 --%>
 
 <g:if test="${households}">

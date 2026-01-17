@@ -36,12 +36,13 @@ Loaded via: /universal/showView?meetingDate=YYYY-MM-DD with data[meetingDateStr]
                 <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-blue-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                 </svg>
-                <input type="text" 
+                <input type="text"
                        id="attendance-student-search"
                        name="attendanceSearch"
                        placeholder="Search students..."
                        class="w-full pl-10 pr-4 py-3 border border-blue-300 bg-white bg-opacity-90 rounded-lg focus:ring-2 focus:ring-blue-300 focus:border-transparent text-gray-900 text-sm"
-                       hx-get="/renderView?viewType=attendanceStudentSearch"
+                       hx-get="/universal/showView"
+                       hx-vals='{"template": "attendance/attendanceStudentList", "data[students]": "search:Student:firstName,lastName:attendanceSearch", "data[searchTerm]": "param:attendanceSearch", "data[meetingDateStr]": "param:meetingDate"}'
                        hx-trigger="input changed delay:300ms"
                        hx-target="#attendance-content-area"
                        hx-swap="innerHTML"
