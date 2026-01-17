@@ -132,97 +132,190 @@ hx-vals='{"template": "students/createHousehold"}'
 ---
 
 ### Phase 6: `clubEdit`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-15)
 **Complexity:** Simple
-**Current Logic:**
-```groovy
-'clubEdit': { params ->
-    Long clubId = params.long('clubId')
-    def club = universalDataService.getById(Club, clubId)
-    return [
-        template: 'clubs/clubEdit',
-        model: [club: club]
-    ]
-}
+
+**Files Updated:**
+- `_clubEdit.gsp` - Updated comment
+- `_clubsList.gsp` - Updated edit button
+- `_clubs.gsp` - Updated edit button
+- `UniversalController.groovy` - Removed 'clubEdit' closure
+
+**Pattern:**
+```html
+hx-get="/universal/showView?clubId=${club.id}"
+hx-vals='{"template": "clubs/clubEdit", "data[club]": "get:Club:clubId"}'
 ```
-**Target:** `showView?template=/clubs/clubEdit&data[club]=get:Club:clubId&clubId=X`
 
 ---
 
 ### Phase 7: `clubStudents`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-16)
 **Complexity:** Medium (has refresh logic)
-**Current Logic:**
-```groovy
-'clubStudents': { params ->
-    Long clubId = params.long('refreshClubId') ?: params.long('clubId')
-    def club = universalDataService.getById(Club, clubId)
-    if (club) {
-        club.refresh()
-    }
-    def allStudents = universalDataService.list(Student)
-    return [
-        template: 'clubs/clubStudents',
-        model: [club: club, allStudents: allStudents]
-    ]
-}
+
+**Files Updated:**
+- `_clubStudents.gsp` - Updated Add/Remove buttons to use `refreshClubId` instead of `clubId` to avoid data binding conflict with Student.club
+- `_clubs.gsp` - Navigation button already uses declarative pattern
+- `_clubsList.gsp` - Navigation button already uses declarative pattern
+- `UniversalController.groovy` - Removed 'clubStudents' closure
+
+**Pattern:**
+```html
+<!-- Navigation to page -->
+hx-get="/universal/showView?clubId=${club.id}"
+hx-vals='{"template": "clubs/clubStudents", "data[club]": "get:Club:clubId", "data[allStudents]": "list:Student"}'
+
+<!-- Add/Remove buttons (use refreshClubId to avoid binding conflict) -->
+hx-put="/api/universal/Student/${student.id}?domainName=Student&refreshClubId=${club.id}&club.id=${club.id}"
+hx-vals='{"template": "clubs/clubStudents", "data[club]": "get:Club:refreshClubId", "data[allStudents]": "list:Student"}'
 ```
-**Notes:** Need service method for refresh logic or handle in GSP
+
+**Notes:** The refresh logic was not needed - Grails/GORM handles association updates automatically when reloading the club via `get:Club:refreshClubId`
 
 ---
 
 ### Phase 8: `clubBooks`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-16)
 **Complexity:** Medium (has refresh logic)
-**Current Logic:** Similar to clubStudents with refresh
+
+**Files Updated:**
+- `_clubBooks.gsp` - Updated comment, Add/Remove buttons to use declarative pattern with `refreshClubId`, Create Book button
+- `_clubs.gsp` - Updated Manage Books navigation button
+- `_clubsList.gsp` - Updated Manage Books navigation button
+- `_verseCompletion.gsp` - Updated Manage Books navigation button
+- `_createBook.gsp` - Updated comment, back button, form POST/PUT, cancel button
+- `UniversalController.groovy` - Removed 'clubBooks' closure
+
+**Pattern:**
+```html
+<!-- Navigation to page -->
+hx-get="/universal/showView?clubId=${club.id}"
+hx-vals='{"template": "clubs/clubBooks", "data[club]": "get:Club:clubId", "data[allBooks]": "list:Book"}'
+
+<!-- Add/Remove buttons (use refreshClubId to avoid binding conflict) -->
+hx-put="/api/universal/Book/${book.id}?domainName=Book&refreshClubId=${club.id}&club.id=${club.id}"
+hx-vals='{"template": "clubs/clubBooks", "data[club]": "get:Club:refreshClubId", "data[allBooks]": "list:Book"}'
+```
+
+**Notes:** Also updated `_createBook.gsp` which was using `viewType=clubBooks` for navigation and form submissions (Phase 9 frontend update done early)
 
 ---
 
 ### Phase 9: `createBook`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-16)
 **Complexity:** Simple
-**Current Logic:**
-```groovy
-'createBook': { params ->
-    Long clubId = params.long('clubId')
-    def club = clubId ? universalDataService.getById(Club, clubId) : null
-    return [
-        template: 'books/createBook',
-        model: [club: club]
-    ]
-}
+
+**Files Updated:**
+- `_createBook.gsp` - Already updated in Phase 8
+- `_clubBooks.gsp` - Create Book button already updated in Phase 8
+- `UniversalController.groovy` - Removed 'createBook' closure
+
+**Pattern:**
+```html
+hx-get="/universal/showView?clubId=${club.id}"
+hx-vals='{"template": "books/createBook", "data[club]": "get:Club:clubId"}'
 ```
-**Target:** `showView?template=/books/createBook&data[club]=get:Club:clubId&clubId=X`
+
+**Notes:** Frontend was already migrated during Phase 8 when updating `_clubBooks.gsp`
 
 ---
 
 ### Phase 10: `editBook`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-16)
 **Complexity:** Simple
+
+**Files Updated:**
+- `_clubBooks.gsp` - Updated both Edit Book buttons (assigned and available books)
+- `UniversalController.groovy` - Added `literal` instruction handler, removed 'editBook' closure
+
+**Pattern:**
+```html
+hx-get="/universal/showView?bookId=${book.id}&clubId=${club.id}"
+hx-vals='{"template": "books/createBook", "data[book]": "get:Book:bookId", "data[club]": "get:Club:clubId", "data[editMode]": "literal:true"}'
+```
+
+**Notes:** Added new `literal` instruction handler for static values (e.g., `literal:true`, `literal:false`). This reuses the `createBook` template with `editMode: true`
 
 ---
 
 ### Phase 11: `manageHouseholds`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-16)
 **Complexity:** Simple
+
+**Files Updated:**
+- `students.gsp` - Updated Manage Households navigation button
+- `_editHousehold.gsp` - Updated back button and cancel button
+- `_createHousehold.gsp` - Updated form POST
+- `UniversalController.groovy` - Removed 'manageHouseholds' closure
+
+**Pattern:**
+```html
+hx-get="/universal/showView"
+hx-vals='{"template": "students/manageHouseholds", "data[households]": "list:Household"}'
+```
+
+**Notes:** Original closure sorted by name - sorting can be done in GSP if needed
 
 ---
 
 ### Phase 12: `editHousehold`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-16)
 **Complexity:** Medium (has refresh logic)
+
+**Files Updated:**
+- `_editHousehold.gsp` - Updated form PUT
+- `_addStudentToHousehold.gsp` - Updated back button, form POST/PUT, cancel button
+- `_manageHouseholds.gsp` - Updated edit button
+- `UniversalController.groovy` - Removed 'editHousehold' closure
+
+**Pattern:**
+```html
+<!-- Navigation -->
+hx-get="/universal/showView?householdId=${household.id}"
+hx-vals='{"template": "students/editHousehold", "data[household]": "get:Household:householdId"}'
+
+<!-- Form submissions use refreshHouseholdId -->
+hx-put="/api/universal/Household/${household.id}?domainName=Household&refreshHouseholdId=${household.id}"
+hx-vals='{"template": "students/editHousehold", "data[household]": "get:Household:refreshHouseholdId"}'
+```
+
+**Notes:** Also updated `_addStudentToHousehold.gsp` which references both `editHousehold` and `editStudent` viewTypes
 
 ---
 
 ### Phase 13: `addStudentToHousehold`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-16)
 **Complexity:** Medium (has refresh logic)
+
+**Files Updated:**
+- `_editHousehold.gsp` - Updated "Add Child" button
+- `_addStudentToHousehold.gsp` - Already updated in Phase 12
+- `UniversalController.groovy` - Removed 'addStudentToHousehold' closure
+
+**Pattern:**
+```html
+hx-get="/universal/showView?householdId=${household.id}"
+hx-vals='{"template": "students/addStudentToHousehold", "data[household]": "get:Household:householdId", "data[clubs]": "list:Club"}'
+```
 
 ---
 
 ### Phase 14: `editStudent`
-**Status:** NOT STARTED
+**Status:** COMPLETE (2025-01-16)
 **Complexity:** Simple
+
+**Files Updated:**
+- `_editHousehold.gsp` - Updated "Edit" button for students
+- `_addStudentToHousehold.gsp` - Updated form PUT for editing existing students
+- `UniversalController.groovy` - Removed 'editStudent' closure
+
+**Pattern:**
+```html
+hx-get="/universal/showView?studentId=${student.id}&householdId=${student.household?.id}"
+hx-vals='{"template": "students/addStudentToHousehold", "data[student]": "get:Student:studentId", "data[household]": "get:Household:householdId", "data[clubs]": "list:Club"}'
+```
+
+**Notes:** Reuses `addStudentToHousehold` template with student data populated for editing
 
 ---
 

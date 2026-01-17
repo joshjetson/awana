@@ -653,44 +653,14 @@ class UniversalController {
         },
         // 'clubCreateForm' - REMOVED: Migrated to declarative pattern (Phase 4)
         // Use: /universal/showView?template=clubs/clubCreateForm
-        'clubEdit': { params ->
-            Long clubId = params.long('clubId')
-            def club = universalDataService.getById(Club, clubId)
-            return [
-                template: 'clubs/clubEdit',
-                model: [club: club]
-            ]
-        },
-        'clubStudents': { params ->
-            Long clubId = params.long('refreshClubId') ?: params.long('clubId')
-            def club = universalDataService.getById(Club, clubId)
-            if (club) {
-                club.refresh() // Refresh to get updated associations
-            }
-            def allStudents = universalDataService.list(Student)
-            return [
-                template: 'clubs/clubStudents',
-                model: [club: club, allStudents: allStudents]
-            ]
-        },
-        'clubBooks': { params ->
-            Long clubId = params.long('refreshClubId') ?: params.long('clubId')
-            
-
-            def club = universalDataService.getById(Club, clubId)
-            if (club) {
-                club.refresh() // Refresh to get updated associations
-
-            }
-            
-            def allBooks = universalDataService.list(Book)
-
-
-            return [
-                template: 'clubs/clubBooks',
-                model: [club: club, allBooks: allBooks]
-            ]
-        },
+        // 'clubEdit' - REMOVED: Migrated to declarative pattern (Phase 6)
+        // Use: /universal/showView?template=clubs/clubEdit&data[club]=get:Club:clubId&clubId=X
+        // 'clubStudents' - REMOVED: Migrated to declarative pattern (Phase 7)
+        // Use: /universal/showView?template=clubs/clubStudents&data[club]=get:Club:clubId&data[allStudents]=list:Student&clubId=X
+        // Note: Add/Remove buttons use refreshClubId to avoid data binding conflict with Student.club
+        // 'clubBooks' - REMOVED: Migrated to declarative pattern (Phase 8)
+        // Use: /universal/showView?template=clubs/clubBooks&data[club]=get:Club:clubId&data[allBooks]=list:Book&clubId=X
+        // Note: Add/Remove buttons use refreshClubId to avoid data binding conflict with Book.club
         // 'checkin' - REMOVED: Migrated to declarative pattern (Phase 3)
         // Use: /universal/showView?template=checkin/checkin&data[households]=list:Household
         // 'students' - REMOVED: Migrated to declarative pattern (Phase 2)
@@ -768,48 +738,14 @@ class UniversalController {
         },
         // 'createHousehold' - REMOVED: Migrated to declarative pattern (Phase 5)
         // Use: /universal/showView?template=students/createHousehold
-        'manageHouseholds': { params ->
-            def households = universalDataService.list(Household).sort { it.name }
-            return [
-                template: 'students/manageHouseholds',
-                model: [households: households]
-            ]
-        },
-        'editHousehold': { params ->
-            Long householdId = params.long('refreshHouseholdId') ?: params.long('householdId')
-            def household = universalDataService.getById(Household, householdId)
-            if (!household) {
-                throw new IllegalArgumentException("Household not found")
-            }
-            return [
-                template: 'students/editHousehold',
-                model: [household: household]
-            ]
-        },
-        'addStudentToHousehold': { params ->
-            Long householdId = params.long('refreshHouseholdId') ?: params.long('householdId')
-            def household = universalDataService.getById(Household, householdId)
-            def clubs = universalDataService.list(Club)
-            if (!household) {
-                throw new IllegalArgumentException("Household not found")
-            }
-            return [
-                template: 'students/addStudentToHousehold',
-                model: [household: household, clubs: clubs]
-            ]
-        },
-        'editStudent': { params ->
-            Long studentId = params.long('studentId')
-            def student = universalDataService.getById(Student, studentId)
-            def clubs = universalDataService.list(Club)
-            if (!student) {
-                throw new IllegalArgumentException("Student not found")
-            }
-            return [
-                template: 'students/addStudentToHousehold',
-                model: [student: student, household: student.household, clubs: clubs]
-            ]
-        },
+        // 'manageHouseholds' - REMOVED: Migrated to declarative pattern (Phase 11)
+        // Use: /universal/showView?template=students/manageHouseholds&data[households]=list:Household
+        // 'editHousehold' - REMOVED: Migrated to declarative pattern (Phase 12)
+        // Use: /universal/showView?template=students/editHousehold&data[household]=get:Household:householdId&householdId=X
+        // 'addStudentToHousehold' - REMOVED: Migrated to declarative pattern (Phase 13)
+        // Use: /universal/showView?template=students/addStudentToHousehold&data[household]=get:Household:householdId&data[clubs]=list:Club&householdId=X
+        // 'editStudent' - REMOVED: Migrated to declarative pattern (Phase 14)
+        // Use: /universal/showView?template=students/addStudentToHousehold&data[student]=get:Student:studentId&data[household]=get:Household:householdId&data[clubs]=list:Club&studentId=X&householdId=Y
         'search': { params ->
             def searchTerm = params.familySearch?.trim()
 
@@ -1108,42 +1044,10 @@ class UniversalController {
             render(clubAttendanceRates as JSON)
             return null
         },
-        'createBook': { params ->
-            Long clubId = params.long('clubId')
-            def club = null
-            
-
-            if (clubId) {
-                club = universalDataService.getById(Club, clubId)
-            }
-            
-
-            return [
-                template: 'books/createBook',
-                model: [club: club]
-            ]
-        },
-        'editBook': { params ->
-            Long bookId = params.long('bookId')
-            Long clubId = params.long('clubId')
-            def book = null
-            def club = null
-            
-
-            if (bookId) {
-                book = universalDataService.getById(Book, bookId)
-            }
-            
-            if (clubId) {
-                club = universalDataService.getById(Club, clubId)
-            }
-            
-
-            return [
-                template: 'books/createBook',
-                model: [book: book, club: club, editMode: true]
-            ]
-        },
+        // 'createBook' - REMOVED: Migrated to declarative pattern (Phase 9)
+        // Use: /universal/showView?template=books/createBook&data[club]=get:Club:clubId&clubId=X
+        // 'editBook' - REMOVED: Migrated to declarative pattern (Phase 10)
+        // Use: /universal/showView?template=books/createBook&data[book]=get:Book:bookId&data[club]=get:Club:clubId&data[editMode]=literal:true&bookId=X&clubId=Y
         'todaysRoster': { params ->
             // Get today's attendance records where present = true
             SimpleDateFormat sdf = new SimpleDateFormat('yyyy-MM-dd')
@@ -1503,10 +1407,17 @@ class UniversalController {
 
             if (instance) {
                 if (isHtmxRequest()) {
+                    // NEW PATTERN: declarative template + data instructions
+                    if (params.template) {
+                        Map model = buildModelFromRequest()
+                        response.setHeader('HX-Trigger', 'showSuccessToast')
+                        render template: params.template, model: model
+                        return
+                    }
+                    // OLD PATTERN: viewType + viewRenderMap (deprecated)
                     if (viewType && viewRenderMap.containsKey(viewType)) {
                         def viewClosure = viewRenderMap[viewType]
                         def view = viewClosure(params)
-                        // Add success message to response headers for HTMX
                         response.setHeader('HX-Trigger', 'showSuccessToast')
                         response.setHeader('HX-Trigger-Data', '{"message": "' + domainName + ' updated successfully"}')
                         render template: view.template, model: view.model
@@ -1728,7 +1639,15 @@ class UniversalController {
                 def u = springSecurityService.currentUser
                 u ? User.get(u.id) : null
             },
-            'service'    : { parts -> invokeServiceMethod(parts) }
+            'service'    : { parts -> invokeServiceMethod(parts) },
+            // Literal values for static data (e.g., literal:true, literal:false, literal:someString)
+            'literal'    : { parts ->
+                def value = parts[1]
+                // Convert common boolean strings
+                if (value == 'true') return true
+                if (value == 'false') return false
+                return value
+            }
         ]
     }
 

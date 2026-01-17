@@ -1,6 +1,6 @@
-<%-- 
+<%--
 Club Students Management Template
-Loaded via: /renderView?viewType=clubStudents&clubId=123
+Loaded via: /universal/showView with template=clubs/clubStudents, data[club]=get:Club:clubId, data[allStudents]=list:Student
 --%>
 
 <div class="min-h-screen bg-gray-50 pb-20">
@@ -46,7 +46,8 @@ Loaded via: /renderView?viewType=clubStudents&clubId=123
                                 <div class="text-sm text-gray-600">${student.awanaBucks} bucks</div>
                             </div>
                             <button type="button"
-                                    hx-put="/api/universal/Student/${student.id}?domainName=Student&viewType=clubStudents&refreshClubId=${club.id}&club.id="
+                                    hx-put="/api/universal/Student/${student.id}?domainName=Student&refreshClubId=${club.id}&club.id="
+                                    hx-vals='{"template": "clubs/clubStudents", "data[club]": "get:Club:refreshClubId", "data[allStudents]": "list:Student"}'
                                     hx-target="#clubs-page-content"
                                     hx-swap="innerHTML"
                                     class="text-red-600 hover:text-red-700 text-sm">
@@ -75,7 +76,8 @@ Loaded via: /renderView?viewType=clubStudents&clubId=123
                                 Current club: ${student.club?.name ?: 'None'}
                             </div>
                         </div>
-                        <button hx-put="/api/universal/Student/${student.id}?domainName=Student&viewType=clubStudents&refreshClubId=${club.id}&club.id=${club.id}"
+                        <button hx-put="/api/universal/Student/${student.id}?domainName=Student&refreshClubId=${club.id}&club.id=${club.id}"
+                                hx-vals='{"template": "clubs/clubStudents", "data[club]": "get:Club:refreshClubId", "data[allStudents]": "list:Student"}'
                                 hx-target="#clubs-page-content"
                                 hx-swap="innerHTML"
                                 class="text-blue-600 hover:text-blue-700 text-sm">

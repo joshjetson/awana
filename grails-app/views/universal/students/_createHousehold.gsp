@@ -26,7 +26,8 @@
         </div>
     </div>
 
-    <form hx-post="/api/universal/Household?domainName=Household&viewType=manageHouseholds"
+    <form hx-post="/api/universal/Household?domainName=Household"
+          hx-vals='{"template": "students/manageHouseholds", "data[households]": "list:Household"}'
           hx-target="#main-content-area"
           hx-swap="innerHTML"
           hx-indicator="#save-indicator"

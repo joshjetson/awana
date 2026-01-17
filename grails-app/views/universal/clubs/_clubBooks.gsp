@@ -1,6 +1,6 @@
-<%-- 
+<%--
 Club Books Management Template
-Loaded via: /renderView?viewType=clubBooks&clubId=123
+Loaded via: /universal/showView with template=clubs/clubBooks, data[club]=get:Club:clubId, data[allBooks]=list:Book
 --%>
 
 <div class="min-h-screen bg-gray-50 pb-20">
@@ -46,7 +46,8 @@ Loaded via: /renderView?viewType=clubBooks&clubId=123
                                 <div class="text-sm text-gray-600">${book.chapters?.size() ?: 0} chapters</div>
                             </div>
                             <div class="flex items-center space-x-2">
-                                <button hx-get="/renderView?viewType=editBook&bookId=${book.id}&clubId=${club.id}"
+                                <button hx-get="/universal/showView?bookId=${book.id}&clubId=${club.id}"
+                                        hx-vals='{"template": "books/createBook", "data[book]": "get:Book:bookId", "data[club]": "get:Club:clubId", "data[editMode]": "literal:true"}'
                                         hx-target="#clubs-page-content"
                                         hx-swap="innerHTML"
                                         class="text-blue-600 hover:text-blue-700 p-1"
@@ -55,7 +56,8 @@ Loaded via: /renderView?viewType=clubBooks&clubId=123
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
                                     </svg>
                                 </button>
-                                <button hx-put="/api/universal/Book/${book.id}?domainName=Book&viewType=clubBooks&refreshClubId=${club.id}&club.id="
+                                <button hx-put="/api/universal/Book/${book.id}?domainName=Book&refreshClubId=${club.id}&club.id="
+                                        hx-vals='{"template": "clubs/clubBooks", "data[club]": "get:Club:refreshClubId", "data[allBooks]": "list:Book"}'
                                         hx-target="#clubs-page-content"
                                         hx-swap="innerHTML"
                                         class="text-red-600 hover:text-red-700 text-sm">
@@ -86,7 +88,8 @@ Loaded via: /renderView?viewType=clubBooks&clubId=123
                             </div>
                         </div>
                         <div class="flex items-center space-x-2">
-                            <button hx-get="/renderView?viewType=editBook&bookId=${book.id}&clubId=${club.id}"
+                            <button hx-get="/universal/showView?bookId=${book.id}&clubId=${club.id}"
+                                    hx-vals='{"template": "books/createBook", "data[book]": "get:Book:bookId", "data[club]": "get:Club:clubId", "data[editMode]": "literal:true"}'
                                     hx-target="#clubs-page-content"
                                     hx-swap="innerHTML"
                                     class="text-gray-600 hover:text-gray-700 p-1"
@@ -96,7 +99,8 @@ Loaded via: /renderView?viewType=clubBooks&clubId=123
                                 </svg>
                             </button>
                             <button type="button"
-                                    hx-put="/api/universal/Book/${book.id}?domainName=Book&viewType=clubBooks&refreshClubId=${club.id}&club.id=${club.id}"
+                                    hx-put="/api/universal/Book/${book.id}?domainName=Book&refreshClubId=${club.id}&club.id=${club.id}"
+                                    hx-vals='{"template": "clubs/clubBooks", "data[club]": "get:Club:refreshClubId", "data[allBooks]": "list:Book"}'
                                     hx-target="#clubs-page-content"
                                     hx-swap="innerHTML"
                                     class="text-blue-600 hover:text-blue-700 text-sm">
@@ -114,7 +118,8 @@ Loaded via: /renderView?viewType=clubBooks&clubId=123
         <h3 class="font-semibold text-gray-900 mb-4">Create New Book</h3>
         <div class="bg-gray-50 rounded-lg p-4">
             <p class="text-sm text-gray-600 mb-3">Create a complete Awana handbook with chapters and sections</p>
-            <button hx-get="/renderView?viewType=createBook&clubId=${club.id}"
+            <button hx-get="/universal/showView?clubId=${club.id}"
+                    hx-vals='{"template": "books/createBook", "data[club]": "get:Club:clubId"}'
                     hx-target="#clubs-page-content"
                     hx-swap="innerHTML"
                     class="w-full bg-green-600 hover:bg-green-700 text-white px-4 py-3 rounded-lg font-medium transition-colors flex items-center justify-center space-x-2">

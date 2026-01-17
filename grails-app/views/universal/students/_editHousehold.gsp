@@ -1,6 +1,7 @@
 <!-- Back Button -->
 <div class="bg-white rounded-xl shadow-lg p-4 mb-6">
-    <button hx-get="/renderView?viewType=manageHouseholds"
+    <button hx-get="/universal/showView"
+            hx-vals='{"template": "students/manageHouseholds", "data[households]": "list:Household"}'
             hx-target="#main-content-area"
             hx-swap="innerHTML"
             class="flex items-center space-x-2 text-purple-600 hover:text-purple-800 font-medium">
@@ -28,7 +29,8 @@
             </div>
         </div>
     </div>
-    <form hx-put="/api/universal/Household/${household.id}?domainName=Household&viewType=editHousehold&refreshHouseholdId=${household.id}"
+    <form hx-put="/api/universal/Household/${household.id}?domainName=Household&refreshHouseholdId=${household.id}"
+          hx-vals='{"template": "students/editHousehold", "data[household]": "get:Household:refreshHouseholdId"}'
           hx-target="#main-content-area"
           hx-swap="innerHTML"
           hx-indicator="#update-indicator"
@@ -90,7 +92,8 @@
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-lg font-semibold text-gray-900">Children (${household.students?.size() ?: 0})</h3>
                 <button type="button"
-                        hx-get="/renderView?viewType=addStudentToHousehold&householdId=${household.id}"
+                        hx-get="/universal/showView?householdId=${household.id}"
+                        hx-vals='{"template": "students/addStudentToHousehold", "data[household]": "get:Household:householdId", "data[clubs]": "list:Club"}'
                         hx-target="#main-content-area"
                         hx-swap="innerHTML"
                         class="inline-flex items-center px-3 py-2 text-sm font-medium text-blue-600 bg-blue-100 hover:bg-blue-200 rounded-lg transition-colors">
@@ -121,7 +124,8 @@
                                 <div class="flex items-center space-x-2">
                                     <!-- Edit Student Button -->
                                     <button type="button"
-                                            hx-get="/renderView?viewType=editStudent&studentId=${student.id}"
+                                            hx-get="/universal/showView?studentId=${student.id}&householdId=${student.household?.id}"
+                                            hx-vals='{"template": "students/addStudentToHousehold", "data[student]": "get:Student:studentId", "data[household]": "get:Household:householdId", "data[clubs]": "list:Club"}'
                                             hx-target="#main-content-area"
                                             hx-swap="innerHTML"
                                             class="inline-flex items-center px-3 py-2 text-xs font-medium text-blue-700 bg-blue-100 hover:bg-blue-200 rounded-lg transition-colors"
@@ -175,7 +179,8 @@
             
             <div class="flex items-center space-x-3">
                 <button type="button"
-                        hx-get="/renderView?viewType=manageHouseholds"
+                        hx-get="/universal/showView"
+                        hx-vals='{"template": "students/manageHouseholds", "data[households]": "list:Household"}'
                         hx-target="#main-content-area"
                         hx-swap="innerHTML"
                         class="px-6 py-3 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">

@@ -1,6 +1,7 @@
 <!-- Back Button -->
 <div class="bg-white rounded-xl shadow-lg p-4 mb-6">
-    <button hx-get="/renderView?viewType=editHousehold&householdId=${household.id}"
+    <button hx-get="/universal/showView?householdId=${household.id}"
+            hx-vals='{"template": "students/editHousehold", "data[household]": "get:Household:householdId"}'
             hx-target="#main-content-area"
             hx-swap="innerHTML"
             class="flex items-center space-x-2 text-purple-600 hover:text-purple-800 font-medium">
@@ -36,7 +37,9 @@
         </div>
     </div>
 
-    <form <g:if test="${student}">hx-put="/api/universal/Student/${student.id}?domainName=Student&viewType=editStudent&studentId=${student.id}&refreshHouseholdId=${household.id}"</g:if><g:else>hx-post="/api/universal/Student?domainName=Student&viewType=editHousehold&refreshHouseholdId=${household.id}"</g:else>
+    <form <g:if test="${student}">hx-put="/api/universal/Student/${student.id}?domainName=Student&studentId=${student.id}&refreshHouseholdId=${household.id}"
+          hx-vals='{"template": "students/addStudentToHousehold", "data[student]": "get:Student:studentId", "data[household]": "get:Household:refreshHouseholdId", "data[clubs]": "list:Club"}'</g:if><g:else>hx-post="/api/universal/Student?domainName=Student&refreshHouseholdId=${household.id}"
+          hx-vals='{"template": "students/editHousehold", "data[household]": "get:Household:refreshHouseholdId"}'</g:else>
           hx-target="#main-content-area"
           hx-swap="innerHTML"
           hx-indicator="#save-indicator"
@@ -123,7 +126,8 @@
             
             <div class="flex items-center space-x-3">
                 <button type="button"
-                        hx-get="/renderView?viewType=editHousehold&householdId=${household.id}"
+                        hx-get="/universal/showView?householdId=${household.id}"
+                        hx-vals='{"template": "students/editHousehold", "data[household]": "get:Household:householdId"}'
                         hx-target="#main-content-area"
                         hx-swap="innerHTML"
                         class="px-6 py-3 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">

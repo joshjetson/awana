@@ -1,6 +1,6 @@
-<%-- 
+<%--
 Club Edit Form Template
-Loaded via: /renderView?viewType=clubEdit&clubId=123
+Loaded via: /universal/showView with template=clubs/clubEdit, data[club]=get:Club:clubId
 --%>
 
 <div class="min-h-screen bg-gray-50 pb-20">

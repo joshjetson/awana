@@ -75,7 +75,8 @@
                     </button>
                     
                     <!-- Manage Households Icon -->
-                    <button hx-get="/renderView?viewType=manageHouseholds"
+                    <button hx-get="/universal/showView"
+                            hx-vals='{"template": "students/manageHouseholds", "data[households]": "list:Household"}'
                             hx-target="#main-content-area"
                             hx-swap="innerHTML"
                             class="w-16 h-16 bg-white bg-opacity-30 hover:bg-opacity-40 rounded-lg flex items-center justify-center transition-colors shadow-lg border border-white border-opacity-20"

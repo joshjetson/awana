@@ -1,6 +1,6 @@
-<%-- 
+<%--
 Create Book Form Template
-Loaded via: /renderView?viewType=createBook&clubId=123
+Loaded via: /universal/showView with template=books/createBook, data[club]=get:Club:clubId
 --%>
 
 <div class="min-h-screen bg-gray-50 pb-20">
@@ -18,7 +18,8 @@ Loaded via: /renderView?viewType=createBook&clubId=123
         
         <!-- Back Button -->
         <div class="bg-white rounded-xl shadow-lg p-4">
-            <button hx-get="/renderView?viewType=clubBooks&clubId=${club?.id}"
+            <button hx-get="/universal/showView?clubId=${club?.id}"
+                    hx-vals='{"template": "clubs/clubBooks", "data[club]": "get:Club:clubId", "data[allBooks]": "list:Book"}'
                     hx-target="#clubs-page-content"
                     hx-swap="innerHTML"
                     class="flex items-center space-x-2 text-purple-600 hover:text-purple-800 font-medium">
@@ -33,9 +34,10 @@ Loaded via: /renderView?viewType=createBook&clubId=123
         <div class="bg-white rounded-xl shadow-lg p-6">
             <h2 class="text-xl font-bold text-gray-900 mb-6">Book Information</h2>
             
-            <form id="${editMode ? 'edit' : 'create'}-book-form" 
-                  <g:if test="${editMode}">hx-put="/api/universal/Book/${book?.id}?domainName=Book&viewType=clubBooks&refreshClubId=${club?.id?.toString()?.split(':')[0]}"</g:if>
-                  <g:else>hx-post="/api/universal/Book?domainName=Book&viewType=clubBooks&refreshClubId=${club?.id?.toString()?.split(':')[0]}"</g:else>
+            <form id="${editMode ? 'edit' : 'create'}-book-form"
+                  <g:if test="${editMode}">hx-put="/api/universal/Book/${book?.id}?domainName=Book&refreshClubId=${club?.id?.toString()?.split(':')[0]}"</g:if>
+                  <g:else>hx-post="/api/universal/Book?domainName=Book&refreshClubId=${club?.id?.toString()?.split(':')[0]}"</g:else>
+                  hx-vals='{"template": "clubs/clubBooks", "data[club]": "get:Club:refreshClubId", "data[allBooks]": "list:Book"}'
                   hx-target="#clubs-page-content"
                   hx-swap="innerHTML">
                 
@@ -177,8 +179,9 @@ Loaded via: /renderView?viewType=createBook&clubId=123
 
                 <!-- Form Actions -->
                 <div class="flex justify-end space-x-4 pt-6 border-t border-gray-200">
-                    <button type="button" 
-                            hx-get="/renderView?viewType=clubBooks&clubId=${club?.id}"
+                    <button type="button"
+                            hx-get="/universal/showView?clubId=${club?.id}"
+                            hx-vals='{"template": "clubs/clubBooks", "data[club]": "get:Club:clubId", "data[allBooks]": "list:Book"}'
                             hx-target="#clubs-page-content"
                             hx-swap="innerHTML"
                             class="px-6 py-3 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500">

@@ -86,7 +86,8 @@
                             <!-- Action Buttons -->
                             <div class="flex items-center space-x-2">
                                 <!-- View/Edit Button -->
-                                <button hx-get="/renderView?viewType=editHousehold&householdId=${household.id}"
+                                <button hx-get="/universal/showView?householdId=${household.id}"
+                                        hx-vals='{"template": "students/editHousehold", "data[household]": "get:Household:householdId"}'
                                         hx-target="#main-content-area"
                                         hx-swap="innerHTML"
                                         class="inline-flex items-center px-3 py-2 text-xs font-medium text-blue-700 bg-blue-100 hover:bg-blue-200 rounded-lg transition-colors"

@@ -149,7 +149,8 @@
                     </svg>
                     <h3 class="text-xl font-bold text-gray-900 mb-2">No Books Available</h3>
                     <p class="text-gray-600 mb-6">This club doesn't have any books configured yet.</p>
-                    <button hx-get="/renderView?viewType=clubBooks&clubId=${selectedStudent.club.id}"
+                    <button hx-get="/universal/showView?clubId=${selectedStudent.club.id}"
+                            hx-vals='{"template": "clubs/clubBooks", "data[club]": "get:Club:clubId", "data[allBooks]": "list:Book"}'
                             hx-target="#main-content-area"
                             hx-swap="innerHTML"
                             class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition-colors">

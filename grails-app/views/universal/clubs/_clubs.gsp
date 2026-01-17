@@ -84,15 +84,17 @@ Loaded via: /universal/showView with template=clubs/clubs, data[clubs]=list:Club
                                 </div>
 
                                 <div class="flex space-x-3">
-                                    <button hx-get="/renderView?viewType=clubStudents&clubId=${club.id}" 
-                                            hx-target="#clubs-page-content" 
+                                    <button hx-get="/universal/showView?clubId=${club.id}"
+                                            hx-vals='{"template": "clubs/clubStudents", "data[club]": "get:Club:clubId", "data[allStudents]": "list:Student"}'
+                                            hx-target="#clubs-page-content"
                                             hx-swap="innerHTML"
                                             class="flex-1 bg-gray-100 hover:bg-gray-200 px-4 py-2 rounded-lg text-center transition-colors">
                                         <div class="font-medium text-gray-900">Manage Students</div>
                                         <div class="text-xs text-gray-600">Add/Remove students</div>
                                     </button>
-                                    <button hx-get="/renderView?viewType=clubBooks&clubId=${club.id}" 
-                                            hx-target="#clubs-page-content" 
+                                    <button hx-get="/universal/showView?clubId=${club.id}"
+                                            hx-vals='{"template": "clubs/clubBooks", "data[club]": "get:Club:clubId", "data[allBooks]": "list:Book"}'
+                                            hx-target="#clubs-page-content"
                                             hx-swap="innerHTML"
                                             class="flex-1 bg-gray-100 hover:bg-gray-200 px-4 py-2 rounded-lg text-center transition-colors">
                                         <div class="font-medium text-gray-900">Manage Books</div>
@@ -101,8 +103,9 @@ Loaded via: /universal/showView with template=clubs/clubs, data[clubs]=list:Club
                                 </div>
                                 
                                 <div class="flex justify-between mt-3">
-                                    <button hx-get="/renderView?viewType=clubEdit&clubId=${club.id}" 
-                                            hx-target="#clubs-page-content" 
+                                    <button hx-get="/universal/showView?clubId=${club.id}"
+                                            hx-vals='{"template": "clubs/clubEdit", "data[club]": "get:Club:clubId"}'
+                                            hx-target="#clubs-page-content"
                                             hx-swap="innerHTML"
                                             class="bg-blue-100 hover:bg-blue-200 text-blue-700 p-2 rounded-lg transition-colors">
                                         <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
