@@ -1,3 +1,7 @@
+<%-- Parse meeting date and find attendance record --%>
+<g:set var="meetingDate" value="${meetingDateStr ? Date.parse('yyyy-MM-dd', meetingDateStr) : new Date()}"/>
+<g:set var="sdf" value="${new java.text.SimpleDateFormat('yyyy-MM-dd')}"/>
+<g:set var="attendance" value="${student?.attendances?.find { att -> att.attendanceDate && sdf.format(att.attendanceDate) == sdf.format(meetingDate) }}"/>
 
 <!-- Student Attendance Detail -->
 <div id="student-attendance-detail" class="bg-white rounded-xl shadow-lg p-6">
@@ -66,7 +70,8 @@
             </div>
         </div>
 
-        <form <g:if test="${attendance?.id}">hx-put="/api/universal/Attendance/${attendance.id}?domainName=Attendance&viewType=checkinStudent&refreshStudentId=${student.id}&meetingDate=<g:formatDate format='yyyy-MM-dd' date='${meetingDate}'/>&clubId=${student.club?.id}"</g:if><g:else>hx-post="/api/universal/Attendance?domainName=Attendance&viewType=checkinStudent&refreshStudentId=${student.id}&meetingDate=<g:formatDate format='yyyy-MM-dd' date='${meetingDate}'/>&clubId=${student.club?.id}"</g:else>
+        <form <g:if test="${attendance?.id}">hx-put="/api/universal/Attendance/${attendance.id}?domainName=Attendance&template=attendance/checkinStudent&sid=${student.id}&meetingDate=<g:formatDate format='yyyy-MM-dd' date='${meetingDate}'/>&clubId=${student.club?.id}"</g:if><g:else>hx-post="/api/universal/Attendance?domainName=Attendance&template=attendance/checkinStudent&sid=${student.id}&meetingDate=<g:formatDate format='yyyy-MM-dd' date='${meetingDate}'/>&clubId=${student.club?.id}"</g:else>
+              hx-vals='{"data[student]": "get:Student:sid", "data[meetingDateStr]": "param:meetingDate", "data[calendar]": "service:getMostRecentCalendar"}'
               hx-target="#student-attendance-detail"
               hx-swap="outerHTML"
               hx-indicator="#save-indicator">
@@ -180,7 +185,8 @@
         <!-- Delete Button (if attendance exists) -->
         <g:if test="${attendance?.id}">
             <div class="mt-4 pt-4 border-t border-gray-200">
-                <button hx-delete="/api/universal/Attendance/${attendance.id}?viewType=checkinStudent&refreshStudentId=${student.id}&meetingDate=<g:formatDate format='yyyy-MM-dd' date='${meetingDate}'/>&clubId=${student.club?.id}"
+                <button hx-delete="/api/universal/Attendance/${attendance.id}?template=attendance/checkinStudent&sid=${student.id}&meetingDate=<g:formatDate format='yyyy-MM-dd' date='${meetingDate}'/>&clubId=${student.club?.id}"
+                        hx-vals='{"data[student]": "get:Student:sid", "data[meetingDateStr]": "param:meetingDate", "data[calendar]": "service:getMostRecentCalendar"}'
                         hx-target="#student-attendance-detail"
                         hx-swap="outerHTML"
                         hx-confirm="Delete this attendance record?"

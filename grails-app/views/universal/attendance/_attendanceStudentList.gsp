@@ -1,6 +1,10 @@
+<%-- Parse meeting date from param --%>
+<g:set var="meetingDate" value="${meetingDateStr ? Date.parse('yyyy-MM-dd', meetingDateStr) : new Date()}"/>
+
 <!-- Back Button -->
 <div class="bg-white rounded-xl shadow-lg p-4 mb-6">
-    <button hx-get="/renderView?viewType=attendanceClubOverview&meetingDate=${meetingDate}"
+    <button hx-get="/universal/showView?meetingDate=<g:formatDate format='yyyy-MM-dd' date='${meetingDate}'/>"
+            hx-vals='{"template": "attendance/attendanceClubOverview", "data[clubs]": "list:Club", "data[meetingDateStr]": "param:meetingDate"}'
             hx-target="#attendance-page-content"
             hx-swap="innerHTML"
             class="flex items-center space-x-2 text-blue-600 hover:text-blue-800 font-medium">
@@ -69,9 +73,10 @@
                             </div>
                             <div class="flex space-x-2 mt-2">
                                 <button type="button"
-                                        hx-get="/renderView?viewType=checkinStudent&studentId=${student.id}&meetingDate=${meetingDate}"
+                                        hx-get="/universal/showView?studentId=${student.id}&meetingDate=<g:formatDate format='yyyy-MM-dd' date='${meetingDate}'/>"
+                                        hx-vals='{"template": "attendance/checkinStudent", "data[student]": "get:Student:studentId", "data[meetingDateStr]": "param:meetingDate", "data[calendar]": "service:getMostRecentCalendar"}'
                                         hx-target="#attendance-page-content"
-                                        hx-swap="innerHTML" 
+                                        hx-swap="innerHTML"
                                         class="inline-flex items-center justify-center px-3 py-2 text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl min-h-[44px] transition-colors">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>

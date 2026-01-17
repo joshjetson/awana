@@ -525,11 +525,17 @@ Loaded via: /universal/showView with data[calendar]=service:getMostRecentCalenda
         document.getElementById('students-view').innerHTML = '<div class="text-center py-4 text-gray-500">Loading students...</div>';
         
         // Load students via HTMX with current date range
-        let url = '/renderView?viewType=sidebarClubStudents&clubId=' + clubId;
+        let url = '/universal/showView?clubId=' + clubId;
         if (window.currentDateInfo) {
             url += '&start=' + window.currentDateInfo.startStr + '&end=' + window.currentDateInfo.endStr;
         }
         htmx.ajax('GET', url, {
+            values: {
+                template: 'attendance/sidebarClubStudents',
+                'data[club]': 'get:Club:clubId',
+                'data[startDateStr]': 'param:start',
+                'data[endDateStr]': 'param:end'
+            },
             target: '#students-view',
             swap: 'innerHTML'
         });

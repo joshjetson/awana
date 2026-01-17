@@ -55,7 +55,8 @@ Loaded via: /universal/showView?meetingDate=YYYY-MM-DD with data[meetingDateStr]
         <!-- Main Content Area -->
         <div id="attendance-content-area">
             <!-- Default club overview loads here -->
-            <div hx-get="/renderView?viewType=attendanceClubOverview&meetingDate=<g:formatDate format='yyyy-MM-dd' date='${meetingDate}'/>" 
+            <div hx-get="/universal/showView?meetingDate=<g:formatDate format='yyyy-MM-dd' date='${meetingDate}'/>"
+                 hx-vals='{"template": "attendance/attendanceClubOverview", "data[clubs]": "list:Club", "data[meetingDateStr]": "param:meetingDate"}'
                  hx-trigger="load"
                  hx-swap="outerHTML">
                 <!-- Club overview loads here -->

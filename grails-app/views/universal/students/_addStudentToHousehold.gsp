@@ -37,8 +37,8 @@
         </div>
     </div>
 
-    <form <g:if test="${student}">hx-put="/api/universal/Student/${student.id}?domainName=Student&studentId=${student.id}&refreshHouseholdId=${household.id}"
-          hx-vals='{"template": "students/addStudentToHousehold", "data[student]": "get:Student:studentId", "data[household]": "get:Household:refreshHouseholdId", "data[clubs]": "list:Club"}'</g:if><g:else>hx-post="/api/universal/Student?domainName=Student&refreshHouseholdId=${household.id}"
+    <form <g:if test="${student}">hx-put="/api/universal/Student/${student.id}?domainName=Student&sid=${student.id}&refreshHouseholdId=${household.id}"
+          hx-vals='{"template": "students/addStudentToHousehold", "data[student]": "get:Student:sid", "data[household]": "get:Household:refreshHouseholdId", "data[clubs]": "list:Club"}'</g:if><g:else>hx-post="/api/universal/Student?domainName=Student&refreshHouseholdId=${household.id}"
           hx-vals='{"template": "students/editHousehold", "data[household]": "get:Household:refreshHouseholdId"}'</g:else>
           hx-target="#main-content-area"
           hx-swap="innerHTML"

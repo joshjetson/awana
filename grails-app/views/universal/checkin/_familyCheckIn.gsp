@@ -40,7 +40,8 @@ Loaded via: /universal/showView with:
                 <g:each in="${students}" var="student" status="i">
                     <g:set var="attendance" value="${todaysAttendances?.find { it.student.id == student.id }}"/>
                     <button
-                        hx-get="/renderView?viewType=checkinStudent&studentId=${student.id}&meetingDate=<g:formatDate format='yyyy-MM-dd' date='${today}'/>&targetElement=%23student-checkin-form"
+                        hx-get="/universal/showView?studentId=${student.id}&meetingDate=<g:formatDate format='yyyy-MM-dd' date='${today}'/>"
+                        hx-vals='{"template": "attendance/checkinStudent", "data[student]": "get:Student:studentId", "data[meetingDateStr]": "param:meetingDate", "data[calendar]": "service:getMostRecentCalendar"}'
                         hx-target="#student-checkin-form"
                         hx-swap="innerHTML"
                         onclick="setActiveTab(this)"
@@ -71,7 +72,8 @@ Loaded via: /universal/showView with:
         <!-- Student Check-in Form Area -->
         <div id="student-checkin-form" class="mt-6"
              <g:if test="${students}">
-             hx-get="/renderView?viewType=checkinStudent&studentId=${students[0].id}&meetingDate=<g:formatDate format='yyyy-MM-dd' date='${today}'/>&targetElement=%23student-checkin-form"
+             hx-get="/universal/showView?studentId=${students[0].id}&meetingDate=<g:formatDate format='yyyy-MM-dd' date='${today}'/>"
+             hx-vals='{"template": "attendance/checkinStudent", "data[student]": "get:Student:studentId", "data[meetingDateStr]": "param:meetingDate", "data[calendar]": "service:getMostRecentCalendar"}'
              hx-trigger="load"
              hx-swap="innerHTML"
              </g:if>>

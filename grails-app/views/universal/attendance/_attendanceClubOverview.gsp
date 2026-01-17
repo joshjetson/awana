@@ -1,3 +1,17 @@
+<%-- Club Overview for Attendance
+Loaded via: /universal/showView with data[clubs]=list:Club, data[meetingDateStr]=param:meetingDate
+--%>
+
+<%-- Parse meeting date and calculate attendance stats --%>
+<g:set var="meetingDate" value="${meetingDateStr ? Date.parse('yyyy-MM-dd', meetingDateStr) : new Date()}"/>
+<g:set var="sdf" value="${new java.text.SimpleDateFormat('yyyy-MM-dd')}"/>
+<g:set var="attendanceStats" value="${[:]}"/>
+<g:each in="${clubs}" var="c">
+    <g:set var="studentsInClub" value="${c.students?.toList() ?: []}"/>
+    <g:set var="presentCount" value="${studentsInClub.count { s -> s.attendances?.find { att -> att.attendanceDate && sdf.format(att.attendanceDate) == sdf.format(meetingDate) }?.present }}"/>
+    <% attendanceStats[c.id] = [presentCount: presentCount, attendanceRate: studentsInClub.size() > 0 ? (presentCount / studentsInClub.size()) : 0] %>
+</g:each>
+
 <!-- Club Overview for Attendance -->
 <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
     <div class="flex items-center justify-between mb-6">
@@ -11,7 +25,8 @@
     <div class="grid md:grid-cols-2 gap-4">
         <g:each in="${clubs}" var="club">
             <div class="border border-gray-200 rounded-lg p-6 hover:shadow-md transition-shadow cursor-pointer"
-                 hx-get="/renderView?viewType=attendanceClubStudents&clubId=${club.id}&meetingDate=${meetingDate}"
+                 hx-get="/universal/showView?clubId=${club.id}&meetingDate=<g:formatDate format='yyyy-MM-dd' date='${meetingDate}'/>"
+                 hx-vals='{"template": "attendance/attendanceClubStudents", "data[club]": "get:Club:clubId", "data[meetingDateStr]": "param:meetingDate"}'
                  hx-target="#attendance-content-area"
                  hx-swap="innerHTML">
                 

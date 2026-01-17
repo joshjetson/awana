@@ -1,6 +1,14 @@
+<%-- Parse meeting date and calculate attendance stats --%>
+<g:set var="meetingDate" value="${meetingDateStr ? Date.parse('yyyy-MM-dd', meetingDateStr) : new Date()}"/>
+<g:set var="sdf" value="${new java.text.SimpleDateFormat('yyyy-MM-dd')}"/>
+<g:set var="studentsInClub" value="${club?.students?.toList() ?: []}"/>
+<g:set var="presentCount" value="${studentsInClub.count { s -> s.attendances?.find { att -> att.attendanceDate && sdf.format(att.attendanceDate) == sdf.format(meetingDate) }?.present }}"/>
+<g:set var="attendanceRate" value="${studentsInClub.size() > 0 ? (presentCount / studentsInClub.size()) : 0}"/>
+
 <!-- Back Button -->
 <div class="bg-white rounded-xl shadow-lg p-4 mb-6">
-    <button hx-get="/renderView?viewType=attendanceClubOverview&meetingDate=${meetingDate}"
+    <button hx-get="/universal/showView?meetingDate=<g:formatDate format='yyyy-MM-dd' date='${meetingDate}'/>"
+            hx-vals='{"template": "attendance/attendanceClubOverview", "data[clubs]": "list:Club", "data[meetingDateStr]": "param:meetingDate"}'
             hx-target="#attendance-page-content"
             hx-swap="innerHTML"
             class="flex items-center space-x-2 text-blue-600 hover:text-blue-800 font-medium">
@@ -15,12 +23,12 @@
 <div class="bg-white rounded-xl shadow-lg p-6">
     <div class="flex items-center justify-between mb-6">
         <div>
-            <h2 class="text-xl font-bold text-gray-900">${club.name} Attendance</h2>
-            <p class="text-sm text-gray-600">${club.ageRange} • <g:formatDate format="MMMM dd, yyyy" date="${meetingDate}"/></p>
+            <h2 class="text-xl font-bold text-gray-900">${club?.name} Attendance</h2>
+            <p class="text-sm text-gray-600">${club?.ageRange} • <g:formatDate format="MMMM dd, yyyy" date="${meetingDate}"/></p>
         </div>
         <div class="text-right">
             <span class="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm font-medium">
-                ${club.students?.size() ?: 0} students
+                ${studentsInClub.size()} students
             </span>
             <div class="text-sm text-gray-600 mt-1">
                 ${presentCount} present • ${Math.round(attendanceRate * 100)}% rate
@@ -88,9 +96,10 @@
                             </div>
                             
                             <button type="button"
-                                    hx-get="/renderView?viewType=checkinStudent&studentId=${student.id}&meetingDate=${meetingDate}&clubId=${club.id}"
+                                    hx-get="/universal/showView?studentId=${student.id}&meetingDate=<g:formatDate format='yyyy-MM-dd' date='${meetingDate}'/>&clubId=${club?.id}"
+                                    hx-vals='{"template": "attendance/checkinStudent", "data[student]": "get:Student:studentId", "data[meetingDateStr]": "param:meetingDate", "data[clubId]": "param:clubId"}'
                                     hx-target="#attendance-page-content"
-                                    hx-swap="innerHTML" 
+                                    hx-swap="innerHTML"
                                     class="inline-flex items-center justify-center px-3 py-2 text-sm font-medium ${attendance?.present ? 'bg-green-600 hover:bg-green-700' : 'bg-blue-600 hover:bg-blue-700'} text-white rounded-lg min-h-[40px] transition-colors">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>

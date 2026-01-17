@@ -1,3 +1,8 @@
+<%-- Parse date range from params and derive students from club --%>
+<g:set var="startDate" value="${startDateStr ? Date.parse('yyyy-MM-dd', startDateStr) : null}"/>
+<g:set var="endDate" value="${endDateStr ? Date.parse('yyyy-MM-dd', endDateStr) : null}"/>
+<g:set var="students" value="${club?.students?.sort { it.firstName } ?: []}"/>
+
 <!-- Sidebar Student List for Club -->
 <g:if test="${students}">
     <g:each in="${students}" var="student">

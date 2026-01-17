@@ -79,34 +79,6 @@ class UniversalController {
      * Frontend can specify viewType and context to render specific views
      */
     private def viewRenderMap = [
-        // 'checkInFamily' - REMOVED: Migrated to declarative pattern (Phase 18)
-        // Use: /universal/showView with data[household]=findByOrGet:Household:qrCode:qrCode, data[todaysAttendances]=filter:Attendance:attendanceDate=today, etc.
-        // 'studentSearch' - REMOVED: Migrated to declarative pattern (Phase 19)
-        // All buttons use generic instructions: data[students]=list:Student, data[title]=literal:xxx, data[displayMode]=literal:xxx
-        // Template handles sorting/filtering via displayMode (topPerformers, needsAttention, recentCompletions)
-        // 'verseCompletion' - REMOVED: Migrated to declarative pattern (Phase 20)
-        // Use: /universal/showView?studentId=X with data[selectedStudent]=get:Student:studentId
-        // Template derives primary book from student.club.books relationship
-        // 'studentProgress' - REMOVED: Migrated to declarative pattern (Phase 21)
-        // Use: /universal/showView?studentId=X with data[student]=get:Student:studentId
-        // Template can call student.getCompletedSections(), student.getAttendancePercentage() etc directly
-        // 'storeTransaction' - REMOVED: Migrated to declarative pattern (Phase 22)
-        // Use: /universal/showView?studentId=X with data[student]=get:Student:studentId, data[action]=param:action
-        // Template is placeholder - when implemented, store items should come from database via list:StoreItem
-        // 'clubOverview' - REMOVED: Migrated to declarative pattern (Phase 23)
-        // Use: /universal/showView?clubId=X with data[club]=get:Club:clubId
-        // Template derives students from club.students relationship
-        // 'attendanceRecord' - REMOVED: Migrated to declarative pattern (Phase 24)
-        // Use: /universal/showView with data[club]=get:Club:clubId, data[clubs]=list:Club,
-        //      data[attendanceRecords]=filter:Attendance:attendanceDate=param:date
-        // Template is placeholder - when implemented, can filter records by club in template
-        // 'clubs' - REMOVED: Migrated to declarative pattern (Phase 1)
-        // Use: /universal/showView?template=clubs/clubs&data[clubs]=list:Club&data[clubCount]=count:Club
-        // 'attendance' - REMOVED: Migrated to declarative pattern (Phase 25)
-        // Use: /universal/showView with data[calendar]=service:getMostRecentCalendar, data[clubs]=list:Club, data[totalStudents]=count:Student
-        // Template calculates metrics using Calendar.getAttendanceDates() and Student.getAttendancePercentage(calendar) domain methods
-        // 'calendarSetup' - REMOVED: Migrated to declarative pattern (Phase 15)
-        // Use: /universal/showView?template=attendance/calendarSetup&data[calendar]=service:getMostRecentCalendar
         'calendarEvents': { params ->
             // Parse date strings from FullCalendar
             def startDate = parseDate(params.start)
@@ -237,198 +209,7 @@ class UniversalController {
             render([events: events] as JSON)
             return null // Don't render template
         },
-        // 'clubCreateForm' - REMOVED: Migrated to declarative pattern (Phase 4)
-        // Use: /universal/showView?template=clubs/clubCreateForm
-        // 'clubEdit' - REMOVED: Migrated to declarative pattern (Phase 6)
-        // Use: /universal/showView?template=clubs/clubEdit&data[club]=get:Club:clubId&clubId=X
-        // 'clubStudents' - REMOVED: Migrated to declarative pattern (Phase 7)
-        // Use: /universal/showView?template=clubs/clubStudents&data[club]=get:Club:clubId&data[allStudents]=list:Student&clubId=X
-        // Note: Add/Remove buttons use refreshClubId to avoid data binding conflict with Student.club
-        // 'clubBooks' - REMOVED: Migrated to declarative pattern (Phase 8)
-        // Use: /universal/showView?template=clubs/clubBooks&data[club]=get:Club:clubId&data[allBooks]=list:Book&clubId=X
-        // Note: Add/Remove buttons use refreshClubId to avoid data binding conflict with Book.club
-        // 'checkin' - REMOVED: Migrated to declarative pattern (Phase 3)
-        // Use: /universal/showView?template=checkin/checkin&data[households]=list:Household
-        // 'students' - REMOVED: Migrated to declarative pattern (Phase 2)
-        // Use: /universal/showView?template=students/students&data[clubs]=list:Club&data[studentCount]=count:Student
-        // 'sections' - REMOVED: Migrated to declarative pattern (Phase 27)
-        // Use: /universal/showView with data[chapter]=get:Chapter:chapterId, data[selectedStudent]=get:Student:studentId
-        // Template derives sections from chapter.chapterSections and finds sectionCompletion via SectionVerseCompletion.findByStudentAndChapterSection
-        // 'chapterSections' - REMOVED: Migrated to declarative pattern (Phase 28)
-        // Use: /universal/showView with data[chapter]=get:Chapter:chapterId, data[student]=get:Student:studentId
-        // Template derives sections from chapter.chapterSections and builds completions map via SectionVerseCompletion.findByStudentAndChapterSection
-        // 'createHousehold' - REMOVED: Migrated to declarative pattern (Phase 5)
-        // Use: /universal/showView?template=students/createHousehold
-        // 'manageHouseholds' - REMOVED: Migrated to declarative pattern (Phase 11)
-        // Use: /universal/showView?template=students/manageHouseholds&data[households]=list:Household
-        // 'editHousehold' - REMOVED: Migrated to declarative pattern (Phase 12)
-        // Use: /universal/showView?template=students/editHousehold&data[household]=get:Household:householdId&householdId=X
-        // 'addStudentToHousehold' - REMOVED: Migrated to declarative pattern (Phase 13)
-        // Use: /universal/showView?template=students/addStudentToHousehold&data[household]=get:Household:householdId&data[clubs]=list:Club&householdId=X
-        // 'editStudent' - REMOVED: Migrated to declarative pattern (Phase 14)
-        // Use: /universal/showView?template=students/addStudentToHousehold&data[student]=get:Student:studentId&data[household]=get:Household:householdId&data[clubs]=list:Club&studentId=X&householdId=Y
-        // 'search' - REMOVED: Migrated to declarative pattern (Phase 16)
-        // Use: /universal/showView?template=checkin/search&data[households]=search:Household:name:familySearch&data[searchTerm]=param:familySearch
-        // Note: Uses generic search instruction - can search any domain by any fields
-        // 'attendanceManagement' - REMOVED: Migrated to declarative pattern (Phase 29)
-        // Use: /universal/showView?meetingDate=YYYY-MM-DD with data[meetingDateStr]=param:meetingDate
-        // Template parses date from string or defaults to today
-        'attendanceClubOverview': { params ->
-            def meetingDate = parseDate(params.meetingDate) ?: new Date()
-            def clubs = universalDataService.list(Club)
-            
-            // Calculate attendance stats for each club
-            def attendanceStats = [:]
-            clubs.each { club ->
-                def studentsInClub = club.students ?: []
-                def presentCount = studentsInClub.count { student ->
-                    // Find attendance for the specific meeting date
-                    def sdf = new SimpleDateFormat('yyyy-MM-dd')
-                    def attendance = student.attendances?.find { att -> 
-                        att.attendanceDate && meetingDate && 
-                        sdf.format(att.attendanceDate) == sdf.format(meetingDate) 
-                    }
-                    attendance?.present ?: false
-                }
-                attendanceStats[club.id] = [
-                    presentCount: presentCount,
-                    attendanceRate: studentsInClub.size() > 0 ? (presentCount / studentsInClub.size()) : 0
-                ]
-            }
-            
-            return [
-                template: 'attendance/attendanceClubOverview',
-                model: [
-                    clubs: clubs,
-                    meetingDate: meetingDate,
-                    attendanceStats: attendanceStats
-                ]
-            ]
-        },
-        'attendanceStudentSearch': { params ->
-            def searchTerm = params.attendanceSearch?.trim()
-            def meetingDate = parseDate(params.meetingDate) ?: new Date()
-            
-            Map searchResult = universalDataService.listPaginated([
-                domainClass: Student,
-                params: params,
-                searchableFields: ['firstName', 'lastName', 'household.name'],
-                defaultSort: 'firstName'
-            ])
-            
-            // Filter by search term if provided
-            def students = searchResult.list
-            if (searchTerm) {
-                students = students.findAll { student ->
-                    student.firstName.toLowerCase().contains(searchTerm.toLowerCase()) ||
-                    student.lastName.toLowerCase().contains(searchTerm.toLowerCase()) ||
-                    student.household.name.toLowerCase().contains(searchTerm.toLowerCase())
-                }
-            }
-            
-            return [
-                template: 'attendance/attendanceStudentList',
-                model: [
-                    students: students,
-                    meetingDate: meetingDate,
-                    searchTerm: searchTerm
-                ]
-            ]
-        },
-        'attendanceClubStudents': { params ->
-            Long clubId = params.long('clubId')
-            def meetingDate = parseDate(params.meetingDate) ?: new Date()
-            def club = universalDataService.getById(Club, clubId)
-            
-            if (!club) {
-                throw new IllegalArgumentException("Club not found")
-            }
-            
-            // Calculate club attendance stats
-            def studentsInClub = club.students ?: []
-            def presentCount = studentsInClub.count { student ->
-                // Find attendance for the specific meeting date
-                def sdf = new SimpleDateFormat('yyyy-MM-dd')
-                def attendance = student.attendances?.find { att -> 
-                    att.attendanceDate && meetingDate && 
-                    sdf.format(att.attendanceDate) == sdf.format(meetingDate) 
-                }
-                attendance?.present ?: false
-            }
-            def attendanceRate = studentsInClub.size() > 0 ? (presentCount / studentsInClub.size()) : 0
-            
-            return [
-                template: 'attendance/attendanceClubStudents',
-                model: [
-                    club: club,
-                    meetingDate: meetingDate,
-                    presentCount: presentCount,
-                    attendanceRate: attendanceRate
-                ]
-            ]
-        },
-        'checkinStudent': { params ->
-            Long studentId = params.long('refreshStudentId') ?: params.long('studentId')
-            
-            // Debug the meetingDate parameter
-            log.info("checkinStudent - meetingDate param: '${params.meetingDate}'")
-            def meetingDate = parseDate(params.meetingDate)
-            if (!meetingDate) {
-                log.warn("Failed to parse meetingDate '${params.meetingDate}', using current date")
-                meetingDate = new Date()
-            }
-            log.info("checkinStudent - parsed meetingDate: ${meetingDate}")
-            
-            def student = universalDataService.getById(Student, studentId)
-            
-            if (!student) {
-                throw new IllegalArgumentException("Student not found")
-            }
-            
-            // Find attendance record for this student on this date
-            def sdf = new SimpleDateFormat('yyyy-MM-dd')
-            def attendance = student.attendances?.find { att -> 
-                att.attendanceDate && meetingDate && 
-                sdf.format(att.attendanceDate) == sdf.format(meetingDate) 
-            }
-            
-            // Get the current calendar
-            def calendar = Calendar.list([sort: 'id', order: 'desc'])?.find()
-            
-            return [
-                template: 'attendance/checkinStudent',
-                model: [
-                    student: student,
-                    meetingDate: meetingDate,
-                    attendance: attendance,
-                    calendar: calendar,
-                    targetElement: params.targetElement
-                ]
-            ]
-        },
-        'sidebarClubStudents': { params ->
-            Long clubId = params.long('clubId')
-            def club = universalDataService.getById(Club, clubId)
-            def startDate = parseDate(params.start)
-            def endDate = parseDate(params.end)
-            
-            if (!club) {
-                return [
-                    template: 'attendance/sidebarClubStudents',
-                    model: [students: [], startDate: startDate, endDate: endDate]
-                ]
-            }
-            
-            return [
-                template: 'attendance/sidebarClubStudents',
-                model: [
-                    students: club.students?.sort { it.firstName },
-                    club: club,
-                    startDate: startDate,
-                    endDate: endDate
-                ]
-            ]
-        },
+        // NOTE: 'updateSidebarStats' is a JSON endpoint (returns clubAttendanceRates as JSON) - not converted to declarative pattern
         'updateSidebarStats': { params ->
             // Calculate sidebar stats - for monthly view, use actual month, not calendar display range
             def viewStartDate = parseDate(params.start)
@@ -525,12 +306,6 @@ class UniversalController {
             render(clubAttendanceRates as JSON)
             return null
         },
-        // 'createBook' - REMOVED: Migrated to declarative pattern (Phase 9)
-        // Use: /universal/showView?template=books/createBook&data[club]=get:Club:clubId&clubId=X
-        // 'editBook' - REMOVED: Migrated to declarative pattern (Phase 10)
-        // Use: /universal/showView?template=books/createBook&data[book]=get:Book:bookId&data[club]=get:Club:clubId&data[editMode]=literal:true&bookId=X&clubId=Y
-        // 'todaysRoster' - REMOVED: Migrated to declarative pattern (Phase 17)
-        // Use: /universal/showView?template=shared/todaysRoster&data[attendances]=filter:Attendance:attendanceDate=today,present=true
     ]
 
     /**
@@ -758,9 +533,9 @@ class UniversalController {
 
         try {
             // Handle Calendar LocalTime conversion before save
-            Map processedParams = (domainClass == Calendar) ? 
+            Map processedParams = (domainClass == Calendar) ?
                 preprocessCalendarTimeFields(params) : params
-            
+
             def instance = universalDataService.save(domainClass, processedParams)
 
             // SSE Broadcasting for today's check-ins (Phase 3)
@@ -784,9 +559,11 @@ class UniversalController {
                 if (isHtmxRequest()) {
                     // NEW PATTERN: declarative template + data instructions
                     if (params.template) {
+                        // Handle case where template param is an array (can happen with HTMX merging)
+                        String templatePath = params.template instanceof String[] ? params.template[0] : params.template.toString()
                         Map model = buildModelFromRequest()
                         response.setHeader('HX-Trigger', 'showSuccessToast')
-                        render template: params.template, model: model
+                        render template: templatePath, model: model
                         return
                     }
                     // OLD PATTERN: viewType + viewRenderMap (deprecated)
@@ -842,9 +619,9 @@ class UniversalController {
 
         try {
             // Handle Calendar LocalTime conversion before update
-            Map processedParams = (domainClass == Calendar) ? 
+            Map processedParams = (domainClass == Calendar) ?
                 preprocessCalendarTimeFields(params) : params
-            
+
             def instance = universalDataService.update(domainClass, id, processedParams)
 
             // SSE Broadcasting for today's check-ins (Phase 3)
@@ -868,9 +645,11 @@ class UniversalController {
                 if (isHtmxRequest()) {
                     // NEW PATTERN: declarative template + data instructions
                     if (params.template) {
+                        // Handle case where template param is an array (can happen with HTMX merging)
+                        String templatePath = params.template instanceof String[] ? params.template[0] : params.template.toString()
                         Map model = buildModelFromRequest()
                         response.setHeader('HX-Trigger', 'showSuccessToast')
-                        render template: params.template, model: model
+                        render template: templatePath, model: model
                         return
                     }
                     // OLD PATTERN: viewType + viewRenderMap (deprecated)
@@ -920,7 +699,16 @@ class UniversalController {
             
             if (deleted) {
                 if (isHtmxRequest()) {
-                    // For HTMX deletes, typically remove the element from DOM or show success message
+                    // NEW PATTERN: declarative template + data instructions
+                    if (params.template) {
+                        // Handle case where template param is an array (can happen with HTMX merging)
+                        String templatePath = params.template instanceof String[] ? params.template[0] : params.template.toString()
+                        Map model = buildModelFromRequest()
+                        response.setHeader('HX-Trigger', 'showSuccessToast')
+                        render template: templatePath, model: model
+                        return
+                    }
+                    // Default: show success message
                     render status: 200, template: 'shared/deleteSuccess', model: [domainName: domainName, id: id]
                     return
                 } else if (isJsonRequest()) {
