@@ -4,7 +4,6 @@ import grails.converters.JSON
 import grails.core.GrailsApplication
 import grails.plugin.springsecurity.SpringSecurityService
 import grails.plugin.springsecurity.annotation.Secured
-import grails.util.GrailsNameUtils
 import org.springframework.http.MediaType
 import java.text.SimpleDateFormat
 
@@ -16,6 +15,9 @@ class UniversalController {
     GrailsApplication grailsApplication
     SpringSecurityService springSecurityService
 
+    // Cached instruction handlers map (lazy initialized)
+    private Map<String, Closure> _instructionHandlers
+
     // SSE Client Management (Phase 3)
     private static final List<PrintWriter> sseClients = Collections.synchronizedList([])
 
@@ -25,29 +27,24 @@ class UniversalController {
      */
     def index() {
         try {
-            // Get all dashboard data in a single transaction for efficiency
             def studentCount = universalDataService.count(Student)
             def householdCount = universalDataService.count(Household)
             def clubCount = universalDataService.count(Club)
             def clubs = universalDataService.list(Club)
-            def households = universalDataService.list(Household)
-            
+
             [
                 studentCount: studentCount,
                 householdCount: householdCount,
                 clubCount: clubCount,
-                clubs: clubs,
-                households: households
+                clubs: clubs
             ]
         } catch (Exception e) {
             println "ERROR: Error loading dashboard data: ${e.message}"
-            // Return empty data on error to prevent page crash
             [
                 studentCount: 0,
                 householdCount: 0,
                 clubCount: 0,
-                clubs: [],
-                households: []
+                clubs: []
             ]
         }
     }
@@ -77,8 +74,6 @@ class UniversalController {
      * Club management page - renders clubs.gsp which loads content dynamically
      */
     def clubs() {
-        println "=== [PAGE] clubs() action called - renders clubs.gsp skeleton ==="
-        println "    (GSP will then call /universal/showView via HTMX)"
         // This just renders the clubs.gsp page skeleton
         // The actual content is loaded via /universal/showView with declarative data instructions
         [:]
@@ -230,7 +225,6 @@ class UniversalController {
      */
     def save() {
         String domainName = params.domainName
-        String viewType = params.viewType   // <-- front end can pass this
         Class domainClass = getDomainClass(domainName)
         
         if (!domainClass) {
@@ -240,23 +234,7 @@ class UniversalController {
 
         try {
             def instance = universalDataService.save(domainClass, params)
-
-            // SSE Broadcasting for today's check-ins (Phase 3)
-            if (instance && domainClass == Attendance) {
-                Attendance attendance = (Attendance) instance
-
-                // Only trigger SSE for TODAY's check-ins
-                SimpleDateFormat sdf = new SimpleDateFormat('yyyy-MM-dd')
-                String todayStr = sdf.format(new Date())
-                String attendanceDateStr = sdf.format(attendance.attendanceDate)
-
-                // Only broadcast if:
-                // 1. It's for today's date
-                // 2. Student is marked present
-                if (todayStr == attendanceDateStr && attendance.present) {
-                    broadcastStudentCheckin(attendance.student)
-                }
-            }
+            broadcastIfTodaysCheckin(instance, domainClass)
 
             if (instance) {
                 if (isHtmxRequest()) {
@@ -302,8 +280,6 @@ class UniversalController {
     def update() {
         String domainName = params.domainName
         Long id = params.long('id')
-        String viewType = params.viewType   // <-- front end can pass this
-
         Class domainClass = getDomainClass(domainName)
 
         if (!domainClass || !id) {
@@ -313,23 +289,7 @@ class UniversalController {
 
         try {
             def instance = universalDataService.update(domainClass, id, params)
-
-            // SSE Broadcasting for today's check-ins (Phase 3)
-            if (instance && domainClass == Attendance) {
-                Attendance attendance = (Attendance) instance
-
-                // Only trigger SSE for TODAY's check-ins
-                SimpleDateFormat sdf = new SimpleDateFormat('yyyy-MM-dd')
-                String todayStr = sdf.format(new Date())
-                String attendanceDateStr = sdf.format(attendance.attendanceDate)
-
-                // Only broadcast if:
-                // 1. It's for today's date
-                // 2. Student is marked present
-                if (todayStr == attendanceDateStr && attendance.present) {
-                    broadcastStudentCheckin(attendance.student)
-                }
-            }
+            broadcastIfTodaysCheckin(instance, domainClass)
 
             if (instance) {
                 if (isHtmxRequest()) {
@@ -456,16 +416,8 @@ class UniversalController {
      *   data[result]=service:methodName
      */
     def showView() {
-        println "=== [NEW PATTERN] showView() called ==="
-        println "    template: ${params.template}"
-        println "    view: ${params.view}"
-        println "    data params: ${params.findAll { k, _ -> k.startsWith('data[') }}"
-
         boolean isHtmx = isHtmxRequest()
         Map model = buildModelFromRequest()
-
-        println "    isHtmx: ${isHtmx}"
-        println "    model keys: ${model.keySet()}"
 
         // HTMX: fragments only (template param)
         if (isHtmx || params.template) {
@@ -473,7 +425,6 @@ class UniversalController {
                 render status: 400, text: 'HTMX request requires template'
                 return
             }
-            println "    -> Rendering template: ${params.template}"
             render template: params.template, model: model
             return
         }
@@ -484,7 +435,6 @@ class UniversalController {
             return
         }
 
-        println "    -> Rendering view: ${params.view}"
         render view: params.view, model: model
     }
 
@@ -517,74 +467,77 @@ class UniversalController {
     // ==========================================================
 
     private Map<String, Closure> getInstructionHandlers() {
-        [
-            'list'       : { parts -> universalDataService.list(resolveDomain(parts[1])) },
-            'get'        : { parts -> universalDataService.getById(resolveDomain(parts[1]), params.long(parts[2] ?: 'id')) },
-            'count'      : { parts -> universalDataService.count(resolveDomain(parts[1])) },
-            // Reload user from DB to ensure lazy collections can be loaded
-            // springSecurityService.currentUser returns a potentially detached instance
-            'currentUser': { parts ->
-                def u = springSecurityService.currentUser
-                u ? User.get(u.id) : null
-            },
-            'service'    : { parts -> invokeServiceMethod(parts) },
-            // Literal values for static data (e.g., literal:true, literal:false, literal:someString)
-            'literal'    : { parts ->
-                def value = parts[1]
-                // Convert common boolean strings
-                if (value == 'true') return true
-                if (value == 'false') return false
-                return value
-            },
-            // Generic search: search:DomainClass:field1,field2:searchParamName
-            // Example: search:Household:name:familySearch
-            // Example: search:Student:firstName,lastName:q
-            'search'     : { parts ->
-                def domain = resolveDomain(parts[1])
-                def fields = parts[2] ?: 'name'
-                def searchParamName = parts[3] ?: 'searchTerm'
-                def searchTerm = params[searchParamName]
-                universalDataService.search(domain, fields, searchTerm)
-            },
-            // Pass a request parameter value to the model
-            // Example: param:familySearch (passes the value of params.familySearch)
-            'param'      : { parts ->
-                params[parts[1]] ?: ''
-            },
-            // Generic filter: filter:DomainClass:field1=value1,field2=value2
-            // Special values: "today" for date fields
-            // Example: filter:Attendance:attendanceDate=today,present=true
-            'filter'     : { parts ->
-                def domain = resolveDomain(parts[1])
-                def criteria = parts[2] ?: ''
-                universalDataService.filter(domain, criteria)
-            },
-            // Filter count: filterCount:DomainClass:field1=value1,field2=value2
-            // Returns just the count of filtered results (more efficient than filter + .size())
-            // Example: filterCount:Attendance:attendanceDate=today,present=true
-            'filterCount': { parts ->
-                def domain = resolveDomain(parts[1])
-                def criteria = parts[2] ?: ''
-                universalDataService.filterCount(domain, criteria)
-            },
-            // Find by field OR get by ID: findByOrGet:DomainClass:field:paramName
-            // Tries findBy{Field}(value) first, then get(value) as fallback
-            // Example: findByOrGet:Household:qrCode:qrCode
-            'findByOrGet': { parts ->
-                def domain = resolveDomain(parts[1])
-                def field = parts[2] ?: 'id'
-                def paramName = parts[3] ?: field
-                def value = params[paramName]
-                universalDataService.findByOrGet(domain, field, value)
-            },
-            // Current date: date:today
-            'date'       : { parts ->
-                if (parts[1] == 'today') {
-                    return new Date().clearTime()
+        if (_instructionHandlers == null) {
+            _instructionHandlers = [
+                'list'       : { parts -> universalDataService.list(getDomainClass(parts[1])) },
+                'get'        : { parts -> universalDataService.getById(getDomainClass(parts[1]), params.long(parts[2] ?: 'id')) },
+                'count'      : { parts -> universalDataService.count(getDomainClass(parts[1])) },
+                // Reload user from DB to ensure lazy collections can be loaded
+                // springSecurityService.currentUser returns a potentially detached instance
+                'currentUser': { parts ->
+                    def u = springSecurityService.currentUser
+                    u ? User.get(u.id) : null
+                },
+                'service'    : { parts -> invokeServiceMethod(parts) },
+                // Literal values for static data (e.g., literal:true, literal:false, literal:someString)
+                'literal'    : { parts ->
+                    def value = parts[1]
+                    // Convert common boolean strings
+                    if (value == 'true') return true
+                    if (value == 'false') return false
+                    return value
+                },
+                // Generic search: search:DomainClass:field1,field2:searchParamName
+                // Example: search:Household:name:familySearch
+                // Example: search:Student:firstName,lastName:q
+                'search'     : { parts ->
+                    def domain = getDomainClass(parts[1])
+                    def fields = parts[2] ?: 'name'
+                    def searchParamName = parts[3] ?: 'searchTerm'
+                    def searchTerm = params[searchParamName]
+                    universalDataService.search(domain, fields, searchTerm)
+                },
+                // Pass a request parameter value to the model
+                // Example: param:familySearch (passes the value of params.familySearch)
+                'param'      : { parts ->
+                    params[parts[1]] ?: ''
+                },
+                // Generic filter: filter:DomainClass:field1=value1,field2=value2
+                // Special values: "today" for date fields
+                // Example: filter:Attendance:attendanceDate=today,present=true
+                'filter'     : { parts ->
+                    def domain = getDomainClass(parts[1])
+                    def criteria = parts[2] ?: ''
+                    universalDataService.filter(domain, criteria)
+                },
+                // Filter count: filterCount:DomainClass:field1=value1,field2=value2
+                // Returns just the count of filtered results (more efficient than filter + .size())
+                // Example: filterCount:Attendance:attendanceDate=today,present=true
+                'filterCount': { parts ->
+                    def domain = getDomainClass(parts[1])
+                    def criteria = parts[2] ?: ''
+                    universalDataService.filterCount(domain, criteria)
+                },
+                // Find by field OR get by ID: findByOrGet:DomainClass:field:paramName
+                // Tries findBy{Field}(value) first, then get(value) as fallback
+                // Example: findByOrGet:Household:qrCode:qrCode
+                'findByOrGet': { parts ->
+                    def domain = getDomainClass(parts[1])
+                    def field = parts[2] ?: 'id'
+                    def paramName = parts[3] ?: field
+                    def value = params[paramName]
+                    universalDataService.findByOrGet(domain, field, value)
+                },
+                // Current date: date:today
+                'date'       : { parts ->
+                    if (parts[1] == 'today') {
+                        return new Date().clearTime()
+                    }
+                    return null
                 }
-                return null
-            }
-        ]
+            ]
+        }
+        return _instructionHandlers
     }
 
     private Object resolveInstruction(String instruction) {
@@ -602,12 +555,32 @@ class UniversalController {
     // SAFE SERVICE METHOD INVOCATION
     // ==========================================================
 
+    /**
+     * Invoke a service method dynamically
+     * Supports two patterns:
+     *   service:methodName - calls universalDataService.methodName() (backward compatible)
+     *   service:serviceName:methodName - calls specified service's method
+     */
     private Object invokeServiceMethod(String[] parts) {
-        String methodName = parts[1]
+        def service = universalDataService  // default service
+        String methodName
+
+        if (parts.length >= 3) {
+            // service:serviceName:methodName pattern
+            String serviceName = parts[1]
+            methodName = parts[2]
+            service = getServiceByName(serviceName)
+            if (!service) {
+                throw new IllegalArgumentException("Service not found: ${serviceName}")
+            }
+        } else {
+            // service:methodName pattern (backward compatible)
+            methodName = parts[1]
+        }
 
         // Check if method exists (with or without params)
-        def respondsWithMap = universalDataService.metaClass.respondsTo(universalDataService, methodName, Map)
-        def respondsNoArgs = universalDataService.metaClass.respondsTo(universalDataService, methodName)
+        def respondsWithMap = service.metaClass.respondsTo(service, methodName, Map)
+        def respondsNoArgs = service.metaClass.respondsTo(service, methodName)
 
         if (!respondsWithMap && !respondsNoArgs) {
             throw new IllegalArgumentException("Service method not found: ${methodName}")
@@ -615,9 +588,20 @@ class UniversalController {
 
         // Call with params if method accepts them, otherwise call without
         if (respondsWithMap) {
-            return universalDataService."${methodName}"(params)
+            return service."${methodName}"(params)
         } else {
-            return universalDataService."${methodName}"()
+            return service."${methodName}"()
+        }
+    }
+
+    /**
+     * Get service instance by name
+     */
+    private Object getServiceByName(String serviceName) {
+        switch (serviceName) {
+            case 'universalDataService': return universalDataService
+            case 'calendarService': return calendarService
+            default: return null
         }
     }
 
@@ -629,31 +613,12 @@ class UniversalController {
         rawKey.replace('data[', '').replace(']', '')
     }
 
-    private Class resolveDomain(String name) {
-        grailsApplication
-            .getDomainClass("awana.${name}")
-            ?.clazz
-    }
-
     /**
-     * Resolve domain class from string name
+     * Resolve domain class from string name using GrailsApplication
      */
     private Class getDomainClass(String domainName) {
         if (!domainName) return null
-        
-        try {
-            // Try with the awana package first
-            String className = "awana.${GrailsNameUtils.getClassName(domainName)}"
-            return Class.forName(className)
-        } catch (ClassNotFoundException e1) {
-            try {
-                // Try without package as fallback
-                return Class.forName(GrailsNameUtils.getClassName(domainName))
-            } catch (ClassNotFoundException e2) {
-                println "WARNING: " + ("Domain class not found: ${domainName}")
-                return null
-            }
-        }
+        grailsApplication.getDomainClass("awana.${domainName}")?.clazz
     }
 
     /**
@@ -734,7 +699,24 @@ class UniversalController {
     }
 
     /**
-     * Broadcast student check-in to all SSE clients (Phase 3)
+     * Broadcast SSE event if this is a today's attendance check-in
+     */
+    private void broadcastIfTodaysCheckin(Object instance, Class domainClass) {
+        if (instance && domainClass == Attendance) {
+            Attendance attendance = (Attendance) instance
+
+            SimpleDateFormat sdf = new SimpleDateFormat('yyyy-MM-dd')
+            String todayStr = sdf.format(new Date())
+            String attendanceDateStr = sdf.format(attendance.attendanceDate)
+
+            if (todayStr == attendanceDateStr && attendance.present) {
+                broadcastStudentCheckin(attendance.student)
+            }
+        }
+    }
+
+    /**
+     * Broadcast student check-in to all SSE clients
      */
     static void broadcastStudentCheckin(Student student) {
         String studentName = "${student.firstName} ${student.lastName}"
