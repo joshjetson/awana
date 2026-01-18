@@ -1,16 +1,8 @@
-<!-- Back Button -->
-<div class="bg-white rounded-xl shadow-lg p-4 mb-6">
-    <button hx-get="/universal/showView"
-            hx-vals='{"template": "students/manageHouseholds", "data[households]": "list:Household"}'
-            hx-target="#main-content-area"
-            hx-swap="innerHTML"
-            class="flex items-center space-x-2 text-purple-600 hover:text-purple-800 font-medium">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m0 7h18"/>
-        </svg>
-        <span>Back to Household Directory</span>
-    </button>
-</div>
+<g:render template="/components/backButton" model="[
+    text: 'Back to Students',
+    href: '/students',
+    color: 'purple'
+]"/>
 
 <!-- Household Edit Form -->
 <div class="bg-white rounded-xl shadow-lg p-6">
@@ -97,9 +89,7 @@
                         hx-target="#main-content-area"
                         hx-swap="innerHTML"
                         class="inline-flex items-center px-3 py-2 text-sm font-medium text-blue-600 bg-blue-100 hover:bg-blue-200 rounded-lg transition-colors">
-                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                    </svg>
+                    <g:render template="/components/icon" model="[name: 'plus', size: 'sm', className: 'mr-2']"/>
                     Add Child
                 </button>
             </div>
@@ -110,9 +100,11 @@
                         <div class="bg-white rounded-lg p-4 border border-blue-200">
                             <div class="flex items-center justify-between">
                                 <div class="flex items-center space-x-3">
-                                    <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-green-500 rounded-full flex items-center justify-center text-white font-bold text-sm">
-                                        ${student.firstName.substring(0, 1)}${student.lastName.substring(0, 1)}
-                                    </div>
+                                    <g:render template="/components/avatar" model="[
+                                        firstName: student.firstName,
+                                        lastName: student.lastName,
+                                        size: 'md'
+                                    ]"/>
                                     <div>
                                         <h4 class="font-semibold text-gray-900">${student.firstName} ${student.lastName}</h4>
                                         <p class="text-sm text-gray-600">
@@ -130,9 +122,7 @@
                                             hx-swap="innerHTML"
                                             class="inline-flex items-center px-3 py-2 text-xs font-medium text-blue-700 bg-blue-100 hover:bg-blue-200 rounded-lg transition-colors"
                                             title="Edit Student">
-                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
-                                        </svg>
+                                        <g:render template="/components/icon" model="[name: 'edit', size: 'sm', className: 'mr-1']"/>
                                         Edit
                                     </button>
 
@@ -144,9 +134,7 @@
                                             hx-swap="innerHTML"
                                             class="inline-flex items-center px-3 py-2 text-xs font-medium text-red-700 bg-red-100 hover:bg-red-200 rounded-lg transition-colors"
                                             title="Remove Student">
-                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                                        </svg>
+                                        <g:render template="/components/icon" model="[name: 'delete', size: 'sm', className: 'mr-1']"/>
                                         Remove
                                     </button>
                                 </div>
@@ -187,19 +175,12 @@
                     Cancel
                 </button>
                 
-                <button type="submit"
-                        class="inline-flex items-center px-6 py-3 text-sm font-medium text-white bg-purple-600 hover:bg-purple-700 rounded-lg transition-colors min-h-[44px]">
-                    <span id="update-indicator" class="htmx-indicator">
-                        <svg class="animate-spin w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="m4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
-                    </span>
-                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-                    </svg>
-                    Update Household
-                </button>
+<g:render template="/components/submitButton" model="[
+                    text: 'Update Household',
+                    icon: 'check',
+                    color: 'purple',
+                    indicatorId: 'update-indicator'
+                ]"/>
             </div>
         </div>
     </form>

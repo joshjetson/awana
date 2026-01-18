@@ -33,11 +33,11 @@ Parameters:
         </g:if>
         
         <input type="${type ?: 'text'}"
-               ${name ? "name=\"${name}\" id=\"${name}\"" : ""}
-               ${placeholder ? "placeholder=\"${placeholder}\"" : ""}
-               ${value ? "value=\"${value}\"" : ""}
-               ${required ? "required" : ""}
-               ${disabled ? "disabled" : ""}
+               <g:if test="${name}">name="${name}" id="${name}"</g:if>
+               <g:if test="${placeholder}">placeholder="${placeholder}"</g:if>
+               <g:if test="${value != null}">value="${value}"</g:if>
+               <g:if test="${required}">required</g:if>
+               <g:if test="${disabled}">disabled</g:if>
                class="block w-full ${icon ? 'pl-12' : 'pl-4'} pr-4 py-4 text-lg
                       border-2 ${error ? 'border-red-300 focus:border-red-500 focus:ring-red-200' : 'border-gray-300 focus:border-blue-500 focus:ring-blue-200'}
                       rounded-xl focus:outline-none focus:ring-4 transition-colors

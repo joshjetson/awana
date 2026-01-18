@@ -93,7 +93,8 @@
              hx-get="/universal/showView"
              hx-vals='{"template": "checkin/checkin", "data[households]": "list:Household"}'
              hx-trigger="load"
-             hx-swap="innerHTML">
+             hx-swap="innerHTML"
+             hx-disinherit="hx-vals">
             <!-- Manual search content loads here via HTMX -->
         </div>
 

@@ -267,7 +267,9 @@ class UniversalController {
          *   data[result]=service:methodName
          */
         params.findAll { k, _ -> k.startsWith('data[') }.each { key, instruction ->
-            model[extractModelKey(key)] = resolveInstruction(instruction)
+            // Handle duplicate parameters (array/list) by using the first value
+            def actualInstruction = (instruction instanceof String[] || instruction instanceof List) ? instruction[0] : instruction
+            model[extractModelKey(key)] = resolveInstruction(actualInstruction)
         }
 
         return model

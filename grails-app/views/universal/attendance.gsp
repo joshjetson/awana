@@ -30,7 +30,8 @@
      hx-get="/universal/showView"
      hx-vals='{"template": "attendance/attendance", "data[calendar]": "service:getMostRecentCalendar", "data[clubs]": "list:Club", "data[totalStudents]": "count:Student"}'
      hx-trigger="load"
-     hx-swap="innerHTML">
+     hx-swap="innerHTML"
+     hx-disinherit="hx-vals">
     <!-- Attendance content loads here via HTMX -->
 </div>
 

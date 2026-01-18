@@ -1,16 +1,8 @@
-<!-- Back Button -->
-<div class="bg-white rounded-xl shadow-lg p-4 mb-6">
-    <button hx-get="/universal/showView?householdId=${household.id}"
-            hx-vals='{"template": "students/editHousehold", "data[household]": "get:Household:householdId"}'
-            hx-target="#main-content-area"
-            hx-swap="innerHTML"
-            class="flex items-center space-x-2 text-purple-600 hover:text-purple-800 font-medium">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m0 7h18"/>
-        </svg>
-        <span>Back to ${household.name} Family</span>
-    </button>
-</div>
+<g:render template="/components/backButton" model="[
+    text: 'Back to Students',
+    href: '/students',
+    color: 'purple'
+]"/>
 
 <!-- Student Form -->
 <div class="bg-white rounded-xl shadow-lg p-6">
@@ -30,9 +22,7 @@
                 ${student.firstName.substring(0, 1)}${student.lastName.substring(0, 1)}
             </g:if>
             <g:else>
-                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                </svg>
+                <g:render template="/components/icon" model="[name: 'plus', size: 'xl']"/>
             </g:else>
         </div>
     </div>
@@ -134,27 +124,12 @@
                     Cancel
                 </button>
                 
-                <button type="submit"
-                        class="inline-flex items-center px-6 py-3 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors min-h-[44px]">
-                    <span id="save-indicator" class="htmx-indicator">
-                        <svg class="animate-spin w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="m4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
-                    </span>
-                    <g:if test="${student}">
-                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-                        </svg>
-                        Update Student
-                    </g:if>
-                    <g:else>
-                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                        </svg>
-                        Add Child
-                    </g:else>
-                </button>
+<g:render template="/components/submitButton" model="[
+                    text: student ? 'Update Student' : 'Add Child',
+                    icon: student ? 'check' : 'plus',
+                    color: 'blue',
+                    indicatorId: 'save-indicator'
+                ]"/>
             </div>
         </div>
     </form>

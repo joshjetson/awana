@@ -1,16 +1,7 @@
-<!-- Back Button -->
-<div class="bg-white rounded-xl shadow-lg p-4 mb-6">
-    <button hx-get="/universal/showView"
-            hx-vals='{"template": "students/students", "data[clubs]": "list:Club", "data[studentCount]": "count:Student"}'
-            hx-target="#main-content-area"
-            hx-swap="innerHTML"
-            class="flex items-center space-x-2 text-blue-600 hover:text-blue-800 font-medium">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m0 7h18"/>
-        </svg>
-        <span>Back to Student Overview</span>
-    </button>
-</div>
+<g:render template="/components/backButton" model="[
+    text: 'Back to Student Overview',
+    href: '/students'
+]"/>
 
 <!-- Household Management Interface -->
 <div class="bg-white rounded-xl shadow-lg overflow-hidden">

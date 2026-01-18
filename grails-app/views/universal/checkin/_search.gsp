@@ -44,17 +44,9 @@ Loaded via: /universal/showView with data[households]=search:Household:name:fami
     </g:each>
 </g:if>
 <g:else>
-    <div class="text-center py-8 text-gray-500">
-        <svg class="w-12 h-12 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-        </svg>
-        <g:if test="${searchTerm}">
-            <p class="text-lg font-medium">No families found</p>
-            <p class="text-sm">Try searching for a different name</p>
-        </g:if>
-        <g:else>
-            <p class="text-lg font-medium">No families available</p>
-            <p class="text-sm">Start typing to search for families</p>
-        </g:else>
-    </div>
+    <g:render template="/components/emptyState" model="[
+        icon: 'search',
+        title: searchTerm ? 'No families found' : 'No families available',
+        subtitle: searchTerm ? 'Try searching for a different name' : 'Start typing to search for families'
+    ]"/>
 </g:else>

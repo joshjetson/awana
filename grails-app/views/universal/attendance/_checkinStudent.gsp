@@ -8,9 +8,11 @@
     <!-- Student Header -->
     <div class="flex items-center justify-between mb-6">
         <div class="flex items-center space-x-4">
-            <div class="w-16 h-16 bg-gradient-to-br from-blue-500 to-green-500 rounded-full flex items-center justify-center text-white font-bold text-xl">
-                ${student.firstName.substring(0, 1)}${student.lastName.substring(0, 1)}
-            </div>
+            <g:render template="/components/avatar" model="[
+                firstName: student.firstName,
+                lastName: student.lastName,
+                size: 'xl'
+            ]"/>
             <div>
                 <h2 class="text-2xl font-bold text-gray-900">${student.firstName} ${student.lastName}</h2>
                 <p class="text-gray-600">${student.getAge()} years old • ${student.club?.name ?: 'No Club'}</p>
@@ -166,19 +168,12 @@
                     *Bible + Handbook = +1 buck total
                 </div>
                 
-                <button type="submit" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg 
-                                         transition-colors duration-200 flex items-center space-x-2">
-                    <span id="save-indicator" class="htmx-indicator">
-                        <svg class="animate-spin w-4 h-4 mr-1 inline" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="m4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
-                    </span>
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-                    </svg>
-                    <span>Save Changes</span>
-                </button>
+<g:render template="/components/submitButton" model="[
+                    text: 'Save Changes',
+                    icon: 'check',
+                    color: 'blue',
+                    indicatorId: 'save-indicator'
+                ]"/>
             </div>
         </form>
 

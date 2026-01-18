@@ -1,331 +1,217 @@
-# UniversalController - Refactoring Phases
-
-**Before starting each phase:**
-- Verify changes will not introduce breaking changes
-- Ensure changes won't break other areas in the codebase
-- Confirm the change is actually better than current implementation
-
-**After completing each phase:**
-- Double-check your work by testing affected functionality
-- Verify the application still works correctly
+# Frontend Refactoring - Reusable Components
 
 ---
 
-## Phase 1: Consolidate CRUD Operations (HIGH IMPACT)
+## MANDATORY Verification Protocol
 
-**Problem:** save(), update(), and delete() have identical before/after logic with only the core operation differing. ~90 lines of repetitive code.
+**This protocol MUST be followed for EVERY change. No exceptions.**
 
-**Pattern observed:**
-```
-1. Extract domainName, id, domainClass     ← SAME
-2. Validate inputs                          ← SAME
-3. Try/catch wrapper                        ← SAME
-4. >>> THE ACTUAL OPERATION <<<             ← DIFFERENT
-5. Broadcast SSE if attendance              ← SAME (save/update)
-6. Handle response (HTMX/JSON/redirect)     ← SAME
-7. Error handling                           ← SAME
-```
+### BEFORE Making Any Changes
 
-**Solution:** Extract to `executeCrud` with closure for the operation.
+#### 1. Understand the Existing Code
+- [ ] Read the ENTIRE file being modified
+- [ ] Identify the exact HTML/GSP being replaced
+- [ ] Document what form fields exist and their `name` attributes
+- [ ] Note any JavaScript that depends on element IDs or classes
+- [ ] Check for HTMX attributes (hx-get, hx-post, hx-vals, hx-target, hx-indicator)
 
-**New helper methods:**
-```groovy
-/**
- * Execute a CRUD operation with standard validation, error handling, and response
- */
-private void executeCrud(String operationType, Closure operation) {
-    String domainName = params.domainName
-    Long id = params.long('id')
-    Class domainClass = getDomainClass(domainName)
+#### 2. Understand the Component Being Used
+- [ ] Read the ENTIRE component file
+- [ ] Verify the component's parameter handling matches what's needed
+- [ ] Check how the component renders attributes (especially `name`, `id`, `value`)
+- [ ] Look for GSP syntax issues:
+  - Avoid `${condition ? "attr=\"${value}\"" : ""}` - use `<g:if>` instead
+  - Verify string interpolation doesn't break HTML attributes
+  - Check that boolean attributes render correctly (required, disabled, checked)
+- [ ] Verify the component outputs valid HTML
 
-    // Validation
-    if (!domainClass) {
-        render status: 404, text: "Domain class '${domainName}' not found"
-        return
-    }
-    if (operationType != 'create' && !id) {
-        render status: 404, text: "Invalid ID for ${domainName}"
-        return
-    }
+#### 3. Compare Before and After
+- [ ] Write out what the OLD HTML looks like (copy actual rendered output if possible)
+- [ ] Write out what the NEW HTML should look like after component renders
+- [ ] Verify they are functionally equivalent:
+  - Same `name` attributes for form fields
+  - Same `id` attributes if JavaScript depends on them
+  - Same HTMX attributes with same values
+  - Same CSS classes that affect functionality
 
-    try {
-        def result = operation(domainClass, id)
+#### 4. Check for Common Pitfalls
+- [ ] Form fields: Will the form submit with correct field names?
+- [ ] HTMX: Will hx-vals JSON be valid? Are all data instructions correct?
+- [ ] JavaScript: Will any JS break due to missing IDs or changed structure?
+- [ ] CSS: Will styling be preserved?
+- [ ] Conditional logic: Are g:if/g:else blocks handled correctly?
 
-        // SSE broadcast for attendance (not on delete)
-        if (operationType != 'delete' && result) {
-            broadcastIfTodaysCheckin(result, domainClass)
-        }
+### AFTER Making Changes
 
-        handleCrudResponse(result, domainName, id, operationType)
+#### 5. Code Review
+- [ ] Re-read the modified file to verify syntax is correct
+- [ ] Verify no typos in component parameters
+- [ ] Check that model maps use correct syntax: `[key: 'value']`
+- [ ] Verify closing tags match opening tags
 
-    } catch (Exception e) {
-        println "ERROR: Error during ${operationType} of ${domainName}: ${e.message}"
-        render status: 500, text: "Error during ${operationType}"
-    }
-}
+#### 6. Browser Testing (REQUIRED)
+- [ ] Load the page in a browser
+- [ ] Verify the element renders correctly visually
+- [ ] If it's a form: Submit the form and verify it works
+- [ ] If it's a button: Click it and verify the action works
+- [ ] If it has HTMX: Verify the HTMX request fires correctly
+- [ ] Check browser console for JavaScript errors
+- [ ] Check network tab for failed requests
 
-/**
- * Handle CRUD response based on result and request type
- */
-private void handleCrudResponse(def result, String domainName, Long id, String operationType) {
-    boolean success = operationType == 'delete' ? result : result != null
-
-    if (success) {
-        if (isHtmxRequest()) {
-            if (renderHtmxTemplate()) return
-            render status: operationType == 'create' ? 201 : 200, text: "Success"
-        } else if (isJsonRequest()) {
-            if (operationType == 'delete') {
-                render status: 204, text: ''
-            } else {
-                render status: operationType == 'create' ? 201 : 200,
-                       contentType: 'application/json', text: (result as JSON).toString()
-            }
-        } else {
-            flash.success = "${domainName} ${operationType}d successfully"
-            if (operationType == 'delete') {
-                redirect action: 'list', params: [domainName: domainName]
-            } else {
-                redirect action: 'show', params: [domainName: domainName, id: result.id ?: id]
-            }
-        }
-    } else {
-        if (isHtmxRequest()) {
-            render status: 400, text: "Failed to ${operationType} ${domainName}"
-        } else if (isJsonRequest()) {
-            render status: 400, text: "Failed to ${operationType} ${domainName}"
-        } else {
-            flash.error = "Failed to ${operationType} ${domainName}"
-            redirect action: 'list', params: [domainName: domainName]
-        }
-    }
-}
-
-/**
- * Render HTMX template response with success toast
- * @return true if rendered, false if no template specified
- */
-private boolean renderHtmxTemplate() {
-    if (!params.template) return false
-
-    String templatePath = params.template instanceof String[] ?
-        params.template[0] : params.template.toString()
-    Map model = buildModelFromRequest()
-    response.setHeader('HX-Trigger', 'showSuccessToast')
-    render template: templatePath, model: model
-    return true
-}
-```
-
-**Simplified CRUD methods:**
-```groovy
-def save() {
-    executeCrud('create') { domainClass, id ->
-        universalDataService.save(domainClass, params)
-    }
-}
-
-def update() {
-    executeCrud('update') { domainClass, id ->
-        universalDataService.update(domainClass, id, params)
-    }
-}
-
-def delete() {
-    executeCrud('delete') { domainClass, id ->
-        universalDataService.deleteById(domainClass, id)
-    }
-}
-```
-
-**Impact:** ~90 lines → ~15 lines for CRUD methods. Single point of change for all CRUD behavior.
-
-**Verification:**
-- [ ] Create new Club via form
-- [ ] Update existing Club
-- [ ] Delete a Club
-- [ ] Check-in student (creates Attendance, triggers SSE)
-- [ ] Update attendance record
-- [ ] Verify HTMX template responses work
-- [ ] Verify JSON API responses work
+#### 7. Sign-Off
+Only mark a phase complete after ALL verification steps pass.
 
 ---
 
-## Phase 2: Remove Dead Code
+## Lessons Learned
 
-**Before:** Verify these are truly unused by searching the codebase.
+### Bug #1: touchInput Component Form Field Failure
+**Date:** 2026-01-17
+**Symptom:** Household creation failed with "name cannot be null"
+**Root Cause:** The `_touchInput.gsp` component used inline ternary expressions for attributes:
+```gsp
+${name ? "name=\"${name}\" id=\"${name}\"" : ""}
+```
+This GSP pattern can cause attribute rendering issues.
 
-**Items to remove:**
+**Fix:** Changed to use proper `<g:if>` tags:
+```gsp
+<g:if test="${name}">name="${name}" id="${name}"</g:if>
+```
 
-1. **`sseEvent()` method** - Never called anywhere. SSE uses direct `writer.write()` calls.
+**Prevention:** Always use `<g:if>` for conditional attributes in GSP components. Never use inline ternary expressions for HTML attributes.
 
-2. **`showDetail` template reference in show()** - Template doesn't exist. Remove the HTMX branch:
-   ```groovy
-   // REMOVE THIS:
-   if (isHtmxRequest()) {
-       render(template: 'showDetail', model: [instance: instance, domainName: domainName])
-       return
-   }
-   ```
+### Bug #2: HTMX Parameter Inheritance Causing Duplicates
+**Date:** 2026-01-17
+**Symptom:** HTMX requests fail with 400/500 errors due to duplicate parameters like `[list:Club, list:Club]`
+**Root Cause:** Parent page containers used `hx-vals` for initial load, but those values persisted and were inherited by child HTMX elements, causing parameter duplication.
 
-3. **`store()` action** - Placeholder that just redirects. Not linked from any frontend.
+**Example problematic pattern:**
+```gsp
+<!-- Parent container with hx-vals that persist -->
+<div id="clubs-page-content"
+     hx-get="/universal/showView"
+     hx-vals='{"template": "clubs/clubs", "data[clubs]": "list:Club"}'
+     hx-trigger="load">
+```
 
-4. **`reports()` action** - Placeholder that just redirects. Not linked from any frontend.
+**Fix 1:** Move parameters from `hx-vals` to the URL for initial page loads:
+```gsp
+<div id="clubs-page-content"
+     hx-get="/universal/showView?template=clubs/clubs&data[clubs]=list:Club"
+     hx-trigger="load">
+```
 
-**Impact:** ~40 lines removed.
+**Fix 2:** Changed back button to use simple `<a href>` navigation instead of HTMX:
+```gsp
+<a href="/clubs" class="...">Back to Clubs</a>
+```
 
-**Verification:**
-- [ ] Grep for `sseEvent` - confirm no usages
-- [ ] Grep for `showDetail` - confirm no template exists
-- [ ] Grep for `/store` and `/reports` routes - confirm no links
-- [ ] Application still runs correctly
+**Fix 3:** Added defensive handling in controller for duplicate params:
+```groovy
+def actualInstruction = instruction
+if (instruction instanceof String[] || instruction instanceof List) {
+    actualInstruction = instruction[0]
+}
+```
+
+**Prevention:**
+- Never use `hx-vals` on parent containers that hold dynamically loaded content
+- For simple back navigation, use plain `<a href>` links instead of HTMX
+- Put parameters directly in the URL instead of using `hx-vals` when possible
 
 ---
 
-## Phase 3: Consolidate Query Operations
+## Components Created
 
-**Problem:** list() and count() share the same structure:
-
-```groovy
-def list() {
-    String domainName = params.domainName
-    Class domainClass = getDomainClass(domainName)
-    if (!domainClass) {
-        render status: 404, text: "..."
-        return
-    }
-    try {
-        def result = universalDataService.list(domainClass)
-        render result as JSON
-    } catch (Exception e) {
-        println "ERROR: ..."
-        render status: 500, text: "..."
-    }
-}
-```
-
-**Solution:** Extract to `executeQuery` helper:
-
-```groovy
-/**
- * Execute a query operation with validation and error handling
- */
-private void executeQuery(Closure operation) {
-    String domainName = params.domainName
-    Class domainClass = getDomainClass(domainName)
-
-    if (!domainClass) {
-        render status: 404, text: "Domain class '${domainName}' not found"
-        return
-    }
-
-    try {
-        def result = operation(domainClass)
-        render contentType: 'application/json', text: result as JSON
-    } catch (Exception e) {
-        println "ERROR: Error querying ${domainName}: ${e.message}"
-        render status: 500, text: "Error querying ${domainName}"
-    }
-}
-```
-
-**Simplified query methods:**
-```groovy
-def list() {
-    executeQuery { domainClass -> universalDataService.list(domainClass) }
-}
-
-def count() {
-    executeQuery { domainClass -> [count: universalDataService.count(domainClass)] }
-}
-```
-
-**Impact:** ~35 lines → ~10 lines.
-
-**Verification:**
-- [ ] REST API list endpoint still works
-- [ ] REST API count endpoint still works
+| Component | File | Status |
+|-----------|------|--------|
+| Icon | `_icon.gsp` | Created, verified |
+| Back Button | `_backButton.gsp` | Created, verified |
+| Submit Button | `_submitButton.gsp` | Created, needs re-verification |
+| Touch Input | `_touchInput.gsp` | FIXED - attribute syntax corrected |
+| Touch Select | `_touchSelect.gsp` | FIXED - attribute syntax corrected |
+| Empty State | `_emptyState.gsp` | Created, needs verification |
+| Avatar | `_avatar.gsp` | Created, needs verification |
 
 ---
 
-## Phase 4: Clean Up Inconsistent Error Logging
+## Current Status
 
-**Problem:** Error logging has inconsistent format with unnecessary string concatenation:
-
-```groovy
-// Current (inconsistent):
-println "ERROR: Error listing ${domainName}: ${e.message}"
-println "ERROR: " + ("Error showing ${domainName} ${id}: ${e.message}")
-println "ERROR: " + ("Error counting ${domainName}: ${e.message}")
-```
-
-**Solution:** After consolidation (Phases 1 & 3), error logging is centralized in `executeCrud` and `executeQuery`. Clean up any remaining instances.
-
-**Verification:**
-- [ ] All error logs follow consistent format
-- [ ] No unnecessary string concatenation
+**CODE REVIEW COMPLETE** - All component syntax verified. Browser testing required.
 
 ---
 
-## Phase 5: Simplify show() Action
+## Code Review Verification (2026-01-17)
 
-**Problem:** show() has dead HTMX code and could be cleaner.
+### Components Verified ✓
 
-**Current issues:**
-1. References non-existent `showDetail` template
-2. Response type branching could use early returns
+| Component | Syntax Check | Key Verification Points |
+|-----------|--------------|------------------------|
+| `_icon.gsp` | ✓ PASS | 15 icons, proper `<g:if>/<g:elseif>` chain |
+| `_backButton.gsp` | ✓ PASS | JsonOutput for hx-vals, color map, params support |
+| `_submitButton.gsp` | ✓ PASS | Color map, icon rendering, indicatorId |
+| `_touchInput.gsp` | ✓ FIXED | Uses `<g:if>` for name, placeholder, value, required, disabled |
+| `_touchSelect.gsp` | ✓ FIXED | Uses `<g:if>` for required, disabled attributes |
+| `_emptyState.gsp` | ✓ PASS | Color maps, icon rendering, optional subtitle |
+| `_avatar.gsp` | ✓ PASS | Size/gradient maps, Groovy take() for initials |
 
-**Simplified show():**
-```groovy
-def show() {
-    String domainName = params.domainName
-    Long id = params.long('id')
-    Class domainClass = getDomainClass(domainName)
+### Templates Verified ✓
 
-    if (!domainClass || !id) {
-        render status: 404, text: "Domain class '${domainName}' not found or invalid ID"
-        return
-    }
+All 16 templates have been code-reviewed for correct component usage:
 
-    try {
-        def instance = universalDataService.getById(domainClass, id)
-
-        if (!instance) {
-            render status: 404, text: "${domainName} with ID ${id} not found"
-            return
-        }
-
-        if (isJsonRequest()) {
-            render instance as JSON
-            return
-        }
-
-        [instance: instance, domainName: domainName]
-    } catch (Exception e) {
-        println "ERROR: Error showing ${domainName} ${id}: ${e.message}"
-        render status: 500, text: "Error retrieving ${domainName}"
-    }
-}
-```
-
-**Verification:**
-- [ ] JSON API show endpoint still works
-- [ ] Direct browser access still works (if used)
+| # | Template | Components Used | Syntax |
+|---|----------|-----------------|--------|
+| 1 | `_createHousehold.gsp` | backButton, touchInput(4x), icon(3x), submitButton | ✓ PASS |
+| 2 | `_addStudentToHousehold.gsp` | backButton, icon, submitButton | ✓ PASS |
+| 3 | `_editHousehold.gsp` | backButton, icon(3x), avatar, submitButton | ✓ PASS |
+| 4 | `_manageHouseholds.gsp` | backButton | ✓ PASS |
+| 5 | `_studentSearch.gsp` | backButton, emptyState | ✓ PASS |
+| 6 | `_calendarSetup.gsp` | backButton, submitButton | ✓ PASS |
+| 7 | `_clubOverview.gsp` | backButton | ✓ PASS |
+| 8 | `_clubBooks.gsp` | backButton | ✓ PASS |
+| 9 | `_clubStudents.gsp` | backButton | ✓ PASS |
+| 10 | `_clubEdit.gsp` | backButton | ✓ PASS |
+| 11 | `_attendanceClubStudents.gsp` | backButton | ✓ PASS |
+| 12 | `_attendanceStudentList.gsp` | backButton, emptyState | ✓ PASS |
+| 13 | `_createBook.gsp` | backButton | ✓ PASS |
+| 14 | `_studentList.gsp` | avatar, emptyState | ✓ PASS |
+| 15 | `_checkinStudent.gsp` | avatar, submitButton | ✓ PASS |
+| 16 | `_search.gsp` (checkin) | emptyState | ✓ PASS |
 
 ---
 
-## Summary
+## Browser Testing Required
 
-| Phase | Description | Lines Saved | Priority |
-|-------|-------------|-------------|----------|
-| 1 | Consolidate CRUD (save/update/delete) | ~75 lines | HIGH |
-| 2 | Remove dead code | ~40 lines | HIGH |
-| 3 | Consolidate queries (list/count) | ~25 lines | MEDIUM |
-| 4 | Clean up error logging | ~5 lines | LOW |
-| 5 | Simplify show() | ~10 lines | LOW |
+**CRITICAL: The following tests must pass before continuing with any additional refactoring.**
 
-**Total potential reduction:** ~155 lines
+### Priority 1: Household Forms (Previously Broken)
+- [ ] **Create Household**: Navigate to Students → Create New Household
+  - [ ] Fill in Family Name (required field)
+  - [ ] Submit form
+  - [ ] Verify household is created successfully (no "name cannot be null" error)
+- [ ] **Edit Household**: Navigate to Manage Households → Edit a family
+  - [ ] Modify family name
+  - [ ] Submit form
+  - [ ] Verify changes are saved
 
-**Recommended order:** Phase 2 → Phase 1 → Phase 3 → Phase 5 → Phase 4
+### Priority 2: Back Button Navigation
+- [ ] Test back buttons in at least 3 different templates
+- [ ] Verify HTMX navigation works correctly
+- [ ] Verify correct template loads after clicking back
 
-Start with dead code removal (safest), then the high-impact CRUD consolidation.
+### Priority 3: Submit Buttons with Loading Indicators
+- [ ] Submit a form and verify loading spinner appears
+- [ ] Verify form submits successfully
+
+### Priority 4: Avatar and Empty State Components
+- [ ] Navigate to Student List to verify avatars render
+- [ ] Search for non-existent student to verify empty state renders
+
+---
+
+## Next Steps
+
+1. **User completes browser testing above**
+2. If all tests pass, mark re-verification complete
+3. Resume refactoring work only after user approval

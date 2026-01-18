@@ -30,7 +30,8 @@
      hx-get="/universal/showView"
      hx-vals='{"template": "books/verseCompletion", "data[selectedStudent]": "get:Student:studentId"}'
      hx-trigger="load"
-     hx-swap="innerHTML">
+     hx-swap="innerHTML"
+     hx-disinherit="hx-vals">
     <!-- Verse completion content loads here via HTMX -->
 </div>
 

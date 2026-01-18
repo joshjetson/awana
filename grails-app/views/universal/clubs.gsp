@@ -30,7 +30,8 @@
      hx-get="/universal/showView"
      hx-vals='{"template": "clubs/clubs", "data[clubs]": "list:Club", "data[clubCount]": "count:Club"}'
      hx-trigger="load"
-     hx-swap="innerHTML">
+     hx-swap="innerHTML"
+     hx-disinherit="hx-vals">
     <!-- Loading indicator -->
     <div class="min-h-screen bg-gray-50 flex items-center justify-center">
         <div class="text-center">
