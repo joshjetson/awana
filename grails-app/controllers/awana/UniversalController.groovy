@@ -90,38 +90,6 @@ class UniversalController {
     }
 
     /**
-     * GET /store
-     * Awana store page - placeholder for now
-     */
-    def store() {
-        try {
-            // Placeholder - could use storeTransaction view or create dedicated store view
-            flash.message = "Awana Store coming soon!"
-            redirect action: 'index'
-        } catch (Exception e) {
-            println "ERROR: Error loading store page: ${e.message}"
-            flash.error = "Error loading store page"
-            redirect action: 'index'
-        }
-    }
-
-    /**
-     * GET /reports  
-     * Reports and analytics page - placeholder for now
-     */
-    def reports() {
-        try {
-            // Placeholder - could use attendanceRecord view or create dedicated reports view
-            flash.message = "Reports and Analytics coming soon!"
-            redirect action: 'index'
-        } catch (Exception e) {
-            println "ERROR: Error loading reports page: ${e.message}"
-            flash.error = "Error loading reports page"
-            redirect action: 'index'
-        }
-    }
-
-    /**
      * GET /verseCompletion
      * Verse completion page
      */
@@ -165,21 +133,7 @@ class UniversalController {
      * For HTMX template rendering, use showView with data[key]=list:DomainClass instead
      */
     def list() {
-        String domainName = params.domainName
-        Class domainClass = getDomainClass(domainName)
-
-        if (!domainClass) {
-            render status: 404, text: "Domain class '${domainName}' not found"
-            return
-        }
-
-        try {
-            def instances = universalDataService.list(domainClass)
-            render instances as JSON
-        } catch (Exception e) {
-            println "ERROR: Error listing ${domainName}: ${e.message}"
-            render status: 500, text: "Error listing ${domainName}"
-        }
+        executeQuery { domainClass -> universalDataService.list(domainClass) }
     }
 
     /**
@@ -190,7 +144,7 @@ class UniversalController {
         String domainName = params.domainName
         Long id = params.long('id')
         Class domainClass = getDomainClass(domainName)
-        
+
         if (!domainClass || !id) {
             render status: 404, text: "Domain class '${domainName}' not found or invalid ID"
             return
@@ -198,23 +152,20 @@ class UniversalController {
 
         try {
             def instance = universalDataService.getById(domainClass, id)
-            
+
             if (!instance) {
                 render status: 404, text: "${domainName} with ID ${id} not found"
                 return
             }
 
-            if (isHtmxRequest()) {
-                // Render template fragment for HTMX
-                render(template: 'showDetail', model: [instance: instance, domainName: domainName])
-                return
-            } else if (isJsonRequest()) {
+            if (isJsonRequest()) {
                 render instance as JSON
-            } else {
-                [instance: instance, domainName: domainName]
+                return
             }
+
+            [instance: instance, domainName: domainName]
         } catch (Exception e) {
-            println "ERROR: " + ("Error showing ${domainName} ${id}: ${e.message}")
+            println "ERROR: Error showing ${domainName} ${id}: ${e.message}"
             render status: 500, text: "Error retrieving ${domainName}"
         }
     }
@@ -224,52 +175,8 @@ class UniversalController {
      * Create new instance
      */
     def save() {
-        String domainName = params.domainName
-        Class domainClass = getDomainClass(domainName)
-        
-        if (!domainClass) {
-            render status: 404, text: "Domain class '${domainName}' not found"
-            return
-        }
-
-        try {
-            def instance = universalDataService.save(domainClass, params)
-            broadcastIfTodaysCheckin(instance, domainClass)
-
-            if (instance) {
-                if (isHtmxRequest()) {
-                    // NEW PATTERN: declarative template + data instructions
-                    if (params.template) {
-                        // Handle case where template param is an array (can happen with HTMX merging)
-                        String templatePath = params.template instanceof String[] ? params.template[0] : params.template.toString()
-                        Map model = buildModelFromRequest()
-                        response.setHeader('HX-Trigger', 'showSuccessToast')
-                        render template: templatePath, model: model
-                        return
-                    }
-                    // Fallback if no template requested
-                    render status: 201, text: "Created successfully"
-                    return
-                } else if (isJsonRequest()) {
-                    render status: 201, contentType: 'application/json', text: (instance as JSON).toString()
-                } else {
-                    flash.success = "${domainName} created successfully"
-                    redirect action: 'show', params: [domainName: domainName, id: instance.id]
-                }
-            } else {
-                if (isHtmxRequest()) {
-                    render status: 400, template: 'shared/createError', model: [domainName: domainName, message: "Failed to create ${domainName}"]
-                    return
-                } else if (isJsonRequest()) {
-                    render status: 400, text: "Failed to create ${domainName}"
-                } else {
-                    flash.error = "Failed to create ${domainName}"
-                    redirect action: 'list', params: [domainName: domainName]
-                }
-            }
-        } catch (Exception e) {
-            println "ERROR: " + ("Error creating ${domainName}: ${e.message}")
-            render status: 500, text: "Error creating ${domainName}"
+        executeCrud('create') { domainClass, id ->
+            universalDataService.save(domainClass, params)
         }
     }
 
@@ -278,100 +185,18 @@ class UniversalController {
      * Update existing instance
      */
     def update() {
-        String domainName = params.domainName
-        Long id = params.long('id')
-        Class domainClass = getDomainClass(domainName)
-
-        if (!domainClass || !id) {
-            render status: 404, text: "Domain class '${domainName}' not found or invalid ID"
-            return
-        }
-
-        try {
-            def instance = universalDataService.update(domainClass, id, params)
-            broadcastIfTodaysCheckin(instance, domainClass)
-
-            if (instance) {
-                if (isHtmxRequest()) {
-                    // NEW PATTERN: declarative template + data instructions
-                    if (params.template) {
-                        // Handle case where template param is an array (can happen with HTMX merging)
-                        String templatePath = params.template instanceof String[] ? params.template[0] : params.template.toString()
-                        Map model = buildModelFromRequest()
-                        response.setHeader('HX-Trigger', 'showSuccessToast')
-                        render template: templatePath, model: model
-                        return
-                    }
-                    // Fallback if no template requested
-                    render status: 200, text: "Success"
-                    return
-                } else if (isJsonRequest()) {
-                    render instance as JSON
-                } else {
-                    flash.success = "${domainName} updated successfully"
-                    redirect action: 'show', params: [domainName: domainName, id: id]
-                }
-            } else {
-                render status: 400, text: "Failed to update ${domainName}"
-            }
-        } catch (Exception e) {
-            println "ERROR: " + ("Error updating ${domainName} ${id}: ${e.message}")
-            render status: 500, text: "Error updating ${domainName}"
+        executeCrud('update') { domainClass, id ->
+            universalDataService.update(domainClass, id, params)
         }
     }
-
 
     /**
      * DELETE /universal/{domainName}/{id}
      * Delete instance
      */
     def delete() {
-        String domainName = params.domainName
-        Long id = params.long('id')
-        Class domainClass = getDomainClass(domainName)
-        
-        if (!domainClass || !id) {
-            render status: 404, text: "Domain class '${domainName}' not found or invalid ID"
-            return
-        }
-
-        try {
-            boolean deleted = universalDataService.deleteById(domainClass, id)
-            
-            if (deleted) {
-                if (isHtmxRequest()) {
-                    // NEW PATTERN: declarative template + data instructions
-                    if (params.template) {
-                        // Handle case where template param is an array (can happen with HTMX merging)
-                        String templatePath = params.template instanceof String[] ? params.template[0] : params.template.toString()
-                        Map model = buildModelFromRequest()
-                        response.setHeader('HX-Trigger', 'showSuccessToast')
-                        render template: templatePath, model: model
-                        return
-                    }
-                    // Default: show success message
-                    render status: 200, template: 'shared/deleteSuccess', model: [domainName: domainName, id: id]
-                    return
-                } else if (isJsonRequest()) {
-                    render status: 204, text: ''
-                } else {
-                    flash.success = "${domainName} deleted successfully"
-                    redirect action: 'list', params: [domainName: domainName]
-                }
-            } else {
-                if (isHtmxRequest()) {
-                    render status: 404, template: 'deleteError', model: [domainName: domainName, message: "${domainName} not found"]
-                    return
-                } else if (isJsonRequest()) {
-                    render status: 404, text: "${domainName} not found"
-                } else {
-                    flash.error = "${domainName} not found or could not be deleted"
-                    redirect action: 'list', params: [domainName: domainName]
-                }
-            }
-        } catch (Exception e) {
-            println "ERROR: " + ("Error deleting ${domainName} ${id}: ${e.message}")
-            render status: 500, text: "Error deleting ${domainName}"
+        executeCrud('delete') { domainClass, id ->
+            universalDataService.deleteById(domainClass, id)
         }
     }
 
@@ -380,21 +205,7 @@ class UniversalController {
      * Get count of instances
      */
     def count() {
-        String domainName = params.domainName
-        Class domainClass = getDomainClass(domainName)
-        
-        if (!domainClass) {
-            render status: 404, text: "Domain class '${domainName}' not found"
-            return
-        }
-
-        try {
-            def count = universalDataService.count(domainClass)
-            render contentType: 'application/json', text: [count: count] as JSON
-        } catch (Exception e) {
-            println "ERROR: " + ("Error counting ${domainName}: ${e.message}")
-            render status: 500, text: "Error counting ${domainName}"
-        }
+        executeQuery { domainClass -> [count: universalDataService.count(domainClass)] }
     }
 
     // ==========================================================
@@ -636,6 +447,120 @@ class UniversalController {
                request.getHeader('Accept')?.contains('application/json')
     }
 
+    // ==========================================================
+    // CRUD OPERATION HELPERS
+    // ==========================================================
+
+    /**
+     * Execute a CRUD operation with standard validation, error handling, and response
+     * @param operationType 'create', 'update', or 'delete'
+     * @param operation Closure that performs the actual operation, receives (domainClass, id)
+     */
+    private void executeCrud(String operationType, Closure operation) {
+        String domainName = params.domainName
+        Long id = params.long('id')
+        Class domainClass = getDomainClass(domainName)
+
+        // Validation
+        if (!domainClass) {
+            render status: 404, text: "Domain class '${domainName}' not found"
+            return
+        }
+        if (operationType != 'create' && !id) {
+            render status: 404, text: "Invalid ID for ${domainName}"
+            return
+        }
+
+        try {
+            def result = operation(domainClass, id)
+
+            // SSE broadcast for attendance (not on delete)
+            if (operationType != 'delete' && result) {
+                broadcastIfTodaysCheckin(result, domainClass)
+            }
+
+            handleCrudResponse(result, domainName, id, operationType)
+
+        } catch (Exception e) {
+            println "ERROR: Error during ${operationType} of ${domainName}: ${e.message}"
+            render status: 500, text: "Error during ${operationType}"
+        }
+    }
+
+    /**
+     * Handle CRUD response based on result and request type
+     */
+    private void handleCrudResponse(def result, String domainName, Long id, String operationType) {
+        boolean success = operationType == 'delete' ? result : result != null
+
+        if (success) {
+            if (isHtmxRequest()) {
+                if (renderHtmxTemplate()) return
+                render status: operationType == 'create' ? 201 : 200, text: "Success"
+            } else if (isJsonRequest()) {
+                if (operationType == 'delete') {
+                    render status: 204, text: ''
+                } else {
+                    render status: operationType == 'create' ? 201 : 200,
+                           contentType: 'application/json', text: (result as JSON).toString()
+                }
+            } else {
+                flash.success = "${domainName} ${operationType}d successfully"
+                if (operationType == 'delete') {
+                    redirect action: 'list', params: [domainName: domainName]
+                } else {
+                    redirect action: 'show', params: [domainName: domainName, id: result.id ?: id]
+                }
+            }
+        } else {
+            if (isHtmxRequest()) {
+                render status: 400, text: "Failed to ${operationType} ${domainName}"
+            } else if (isJsonRequest()) {
+                render status: 400, text: "Failed to ${operationType} ${domainName}"
+            } else {
+                flash.error = "Failed to ${operationType} ${domainName}"
+                redirect action: 'list', params: [domainName: domainName]
+            }
+        }
+    }
+
+    /**
+     * Render HTMX template response with success toast
+     * @return true if rendered, false if no template specified
+     */
+    private boolean renderHtmxTemplate() {
+        if (!params.template) return false
+
+        String templatePath = params.template instanceof String[] ?
+            params.template[0] : params.template.toString()
+        Map model = buildModelFromRequest()
+        response.setHeader('HX-Trigger', 'showSuccessToast')
+        render template: templatePath, model: model
+        return true
+    }
+
+    /**
+     * Execute a query operation with validation and error handling
+     * @param operation Closure that performs the query, receives domainClass
+     */
+    private void executeQuery(Closure operation) {
+        String domainName = params.domainName
+        Class domainClass = getDomainClass(domainName)
+
+        if (!domainClass) {
+            render status: 404, text: "Domain class '${domainName}' not found"
+            return
+        }
+
+        try {
+            def result = operation(domainClass)
+            render contentType: 'application/json', text: result as JSON
+        } catch (Exception e) {
+            println "ERROR: Error querying ${domainName}: ${e.message}"
+            render status: 500, text: "Error querying ${domainName}"
+        }
+    }
+
     /**
      * SSE (Server-Sent Events) endpoint for real-time updates
      * Phase 3: Client management and broadcasting
@@ -676,25 +601,12 @@ class UniversalController {
             }
 
         } catch (Exception e) {
-            println "DEBUG: " +"SSE client disconnected: ${e.message}"
+            println "DEBUG: SSE client disconnected: ${e.message}"
         } finally {
             sseClients.remove(writer)
             try {
                 writer.close()
             } catch (Exception ignored) {}
-        }
-    }
-
-    /**
-     * Helper method to send SSE events
-     */
-    private void sseEvent(Map args) {
-        String eventType = args.eventType ?: 'message'
-        String data = args.data ?: ''
-
-        response.writer.with {
-            write("event: ${eventType}\ndata: ${data}\n\n")
-            flush()
         }
     }
 
