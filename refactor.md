@@ -95,12 +95,16 @@ This GSP pattern can cause attribute rendering issues.
      hx-trigger="load">
 ```
 
-**Fix 1:** Move parameters from `hx-vals` to the URL for initial page loads:
+**Fix 1:** Add `hx-disinherit="hx-vals"` to parent containers:
 ```gsp
 <div id="clubs-page-content"
-     hx-get="/universal/showView?template=clubs/clubs&data[clubs]=list:Club"
-     hx-trigger="load">
+     hx-get="/universal/showView"
+     hx-vals='{"template": "clubs/clubs", "data[clubs]": "list:Club"}'
+     hx-trigger="load"
+     hx-swap="innerHTML"
+     hx-disinherit="hx-vals">
 ```
+This tells HTMX: "Use my `hx-vals` for my own request, but don't pass them to child elements."
 
 **Fix 2:** Changed back button to use simple `<a href>` navigation instead of HTMX:
 ```gsp
@@ -109,16 +113,12 @@ This GSP pattern can cause attribute rendering issues.
 
 **Fix 3:** Added defensive handling in controller for duplicate params:
 ```groovy
-def actualInstruction = instruction
-if (instruction instanceof String[] || instruction instanceof List) {
-    actualInstruction = instruction[0]
-}
+def actualInstruction = (instruction instanceof String[] || instruction instanceof List) ? instruction[0] : instruction
 ```
 
 **Prevention:**
-- Never use `hx-vals` on parent containers that hold dynamically loaded content
+- Always add `hx-disinherit="hx-vals"` to parent containers with `hx-trigger="load"`
 - For simple back navigation, use plain `<a href>` links instead of HTMX
-- Put parameters directly in the URL instead of using `hx-vals` when possible
 
 ---
 
